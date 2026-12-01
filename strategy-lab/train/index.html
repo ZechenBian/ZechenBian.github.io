@@ -2733,7 +2733,7 @@ var QLTrain = (function () {
       g.stroke();
       g.fillStyle = C.s1; g.beginPath(); g.arc(cx + Math.sqrt(k) * sx, cy - sy, 4, 0, Math.PI * 2); g.fill();
       g.fillStyle = C.muted; g.font = "11px " + C.font; g.textAlign = "left";
-      g.fillText("平的方向 →", Math.max(4, W - 76), cy - 6); g.fillText("陡的方向 ↑", cx + 6, 12); g.fillText("起点", Math.min(W - 28, cx + Math.sqrt(k) * sx - 30), Math.max(12, cy - sy - 6));
+      g.fillText("← 平的方向 →", 6, cy - 6); g.fillText("陡的方向 ↑", cx + 6, 12); g.fillText("起点", Math.min(W - 28, cx + Math.sqrt(k) * sx - 30), Math.max(12, cy - sy - 6));
     }
     update();
     window.addEventListener("resize", function () { if (document.body.contains(cv)) drawPath(1 - eta / k, 1 - eta); });
@@ -2925,7 +2925,7 @@ $$w_t=(1-\eta\lambda)^t w_0,\qquad f(w_t)=(1-\eta\lambda)^{2t} f(w_0).$$
     while (turns.length && turns[0].role !== "user") turns.shift();
     var input = [{ role: "user", content: context() }, { role: "assistant", content: "好的，我看过了学习者现在的进度。请问。" }].concat(turns);
     setBusy(true); ctl = new AbortController();
-    var o = { signal: ctl.signal, modelTier: "default", onText: function (u) { status.hidden = true; QLMD.mountPartial(out, u.text); var l = $("aiLog"); if (l && l.scrollHeight - l.scrollTop - l.clientHeight < 240) l.scrollTop = l.scrollHeight; } };
+    var o = { signal: ctl.signal, modelTier: "default", cache: false, onText: function (u) { status.hidden = true; QLMD.mountPartial(out, u.text); var l = $("aiLog"); if (l && l.scrollHeight - l.scrollTop - l.clientHeight < 240) l.scrollTop = l.scrollHeight; } };
     Promise.resolve().then(function () { return sample(input, o); }).then(function (r) {
       status.remove(); QLMD.mount(out, r.text); turns.push({ role: "assistant", content: r.text }); setBusy(false); scrollLog();
     }).catch(function (e) {

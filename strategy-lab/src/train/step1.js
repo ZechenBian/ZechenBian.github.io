@@ -238,7 +238,7 @@
       g.stroke();
       g.fillStyle = C.s1; g.beginPath(); g.arc(cx + Math.sqrt(k) * sx, cy - sy, 4, 0, Math.PI * 2); g.fill();
       g.fillStyle = C.muted; g.font = "11px " + C.font; g.textAlign = "left";
-      g.fillText("平的方向 →", Math.max(4, W - 76), cy - 6); g.fillText("陡的方向 ↑", cx + 6, 12); g.fillText("起点", Math.min(W - 28, cx + Math.sqrt(k) * sx - 30), Math.max(12, cy - sy - 6));
+      g.fillText("← 平的方向 →", 6, cy - 6); g.fillText("陡的方向 ↑", cx + 6, 12); g.fillText("起点", Math.min(W - 28, cx + Math.sqrt(k) * sx - 30), Math.max(12, cy - sy - 6));
     }
     update();
     window.addEventListener("resize", function () { if (document.body.contains(cv)) drawPath(1 - eta / k, 1 - eta); });

@@ -70,7 +70,7 @@
     while (turns.length && turns[0].role !== "user") turns.shift();
     var input = [{ role: "user", content: context() }, { role: "assistant", content: "好的，我看过了学习者现在的进度。请问。" }].concat(turns);
     setBusy(true); ctl = new AbortController();
-    var o = { signal: ctl.signal, modelTier: "default", onText: function (u) { status.hidden = true; QLMD.mountPartial(out, u.text); var l = $("aiLog"); if (l && l.scrollHeight - l.scrollTop - l.clientHeight < 240) l.scrollTop = l.scrollHeight; } };
+    var o = { signal: ctl.signal, modelTier: "default", cache: false, onText: function (u) { status.hidden = true; QLMD.mountPartial(out, u.text); var l = $("aiLog"); if (l && l.scrollHeight - l.scrollTop - l.clientHeight < 240) l.scrollTop = l.scrollHeight; } };
     Promise.resolve().then(function () { return sample(input, o); }).then(function (r) {
       status.remove(); QLMD.mount(out, r.text); turns.push({ role: "assistant", content: r.text }); setBusy(false); scrollLog();
     }).catch(function (e) {
