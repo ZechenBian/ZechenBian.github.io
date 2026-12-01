@@ -1,0 +1,21 @@
+<div class="app tr" id="app" data-tab="res">
+  <header class="top">
+    <div class="brand"><h1>训练调试实验室</h1><small>一步一个环节：从学习率到强化学习</small></div>
+    <div class="top-world"><span id="topStep"></span></div>
+    <div class="top-actions">
+      <a class="btn" id="btnMl" href="../ml/" title="机器学习实验室：任务、数据、算法随便挑的工作台"><span class="lang-long">机器学习实验室</span><span class="lang-short">实验室</span></a>
+      <button class="btn primary" id="btnAI" type="button" aria-pressed="false">AI</button>
+    </div>
+  </header>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="面板">
+    <button type="button" role="tab" data-tab="ctl" aria-selected="false">八步</button>
+    <button type="button" role="tab" data-tab="res" aria-selected="true">这一步</button>
+    <button type="button" role="tab" data-tab="ai" aria-selected="false">AI</button>
+  </nav>
+  <div class="shell">
+    <aside class="pane pane-ctl" id="paneCtl" aria-label="八步"></aside>
+    <main class="pane pane-res" id="paneRes"></main>
+    <aside class="pane pane-ai" id="paneAi" aria-label="AI"></aside>
+  </div>
+</div>
+<div id="overlays"></div>
