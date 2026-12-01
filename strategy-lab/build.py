@@ -270,7 +270,61 @@ if all(os.path.exists(os.path.join(ROOT, "src", f)) for f in CASES_JS):
     os.makedirs(os.path.join(ROOT, "cases"), exist_ok=True)
     open(os.path.join(ROOT, "cases/index.html"), "w", encoding="utf8").write(cases_page)
 
-print("built: %.0f KB (js %.0f KB, katex css %.0f KB); index.html %.0f KB%s; teen/index.html %.0f KB%s%s" % (len(page.encode()) / 1024, len(js.encode()) / 1024, len(katex_css().encode()) / 1024, len(zh_page.encode()) / 1024,
+# 训练调试实验室（train/index.html）：另一张独立的页面，中文，不进英文版的翻译流程。源码在 src/train/：
+# 一条八步的阶梯（app.js），每一步一个文件（step1.js …）；先做实验、写预测并锁定，锁定后才放出讲解和调试卡。
+# 外观沿用机器学习实验室；共用图表、公式渲染、AI 接入（src/ai.js，设置是同一份）和数据分析案例里的房价数据
+TRAIN_JS = ["charts.js", "md.js", "ai.js", "cases/data-ames.js", "train/app.js", "train/step1.js", "train/ai.js"]
+train_page = ""
+if all(os.path.exists(os.path.join(ROOT, "src", f)) for f in TRAIN_JS):
+    train_js = "/* %s\n   Not open source. %s */\n" % (COPY, LICENSE_URL) + "\n".join("/* ===== %s ===== */\n%s" % (f, src(f)) for f in TRAIN_JS)
+    assert "</script" not in train_js.lower(), "内联脚本里不能出现 </script"
+    TRAIN_ICON = ICON.replace("%232a78d6", "%230f8a6b")
+    TRAIN_DESC = "训练神经网络时怎么调试：八步，一步只多一个会出问题的环节，从学习率、小批量噪声、初始化、泛化、Adam，到语言模型、变分蒙特卡洛和强化学习。每一步先做实验、写下预测，锁定以后再看讲解和调试卡。"
+    train_page = "\n".join([
+        "<!doctype html>",
+        "<!--\n  %s\n  Not open source: no copying, modification, redistribution, commercial use or AI/ML training without written permission.\n  非开源：未经书面许可，不得复制、修改、再分发、商用或用于 AI/机器学习训练。\n  License: %s\n  Third-party code bundled in this page (KaTeX, MIT License) and the Ames Housing dataset keep their own licenses: see THIRD-PARTY-NOTICES.md.\n-->" % (COPY, LICENSE_URL),
+        '<html lang="zh-CN">', "<head>", '<meta charset="utf-8">', '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">',
+        '<meta name="author" content="Zechen Bian">', '<meta name="copyright" content="© 2026 Zechen Bian. All rights reserved.">', '<meta name="robots" content="noai, noimageai">',
+        '<link rel="license" href="%s">' % LICENSE_URL,
+        "<title>训练调试实验室 · 策略实验室</title>",
+        '<meta name="description" content="%s">' % TRAIN_DESC,
+        '<link rel="icon" href="%s">' % TRAIN_ICON,
+        '<link rel="preconnect" href="https://fonts.googleapis.com">',
+        '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>',
+        '<link rel="stylesheet" href="%s" media="print" onload="this.media=\'all\'">' % FONTS,
+        "<style>" + RESET + "</style>",
+        "<style>\n" + src("styles.css") + "\n</style>",
+        "<style>\n" + src("train/styles.css") + "\n</style>",
+        "<style>\n/* KaTeX %s 的样式，字体内联。KaTeX: MIT License, (c) Khan Academy and other contributors; 字体: SIL Open Font License 1.1。全文见 THIRD-PARTY-NOTICES.md */\n%s\n</style>" % (KATEX_VER, katex_css()),
+        "</head>", "<body>",
+        '<noscript><p style="padding:24px">这个页面要开着 JavaScript 才能用。</p></noscript>',
+        rd("src/train/body.html"),
+        "<script>\n/* KaTeX %s — MIT License, (c) Khan Academy and other contributors. https://github.com/KaTeX/KaTeX */\n%s\n</script>" % (KATEX_VER, katex_js),
+        "<script>\n" + train_js + "\n</script>",
+        "</body>", "</html>", ""])
+    os.makedirs(os.path.join(ROOT, "train"), exist_ok=True)
+    open(os.path.join(ROOT, "train/index.html"), "w", encoding="utf8").write(train_page)
+    # 在 Claude 里打开的版本（dist/train-lab.html）：发布成 Artifact，声明 sample 能力（capabilities：{"sample": {}}），
+    # 右栏的 AI 是打开页面的人自己的 Claude。去机器学习实验室的链接换成网站的绝对地址
+    train_body = rd("src/train/body.html"); train_body_claude = train_body.replace('href="../ml/"', 'href="%sml/" target="_blank" rel="noopener"' % SITE)
+    assert train_body_claude != train_body, "去机器学习实验室的链接变了：改一下这里"
+    train_claude = "\n".join([
+        "<title>训练调试实验室</title>",
+        "<!-- %s Not open source: no copying, modification, redistribution, commercial use or AI/ML training without written permission. License: %s -->" % (COPY, LICENSE_URL),
+        '<link rel="stylesheet" href="%s">' % FONTS,
+        "<style>" + RESET + "</style>",
+        "<style>\n" + src("styles.css") + "\n</style>",
+        "<style>\n" + src("train/styles.css") + "\n</style>",
+        "<style>\n/* KaTeX %s 的样式，字体内联。KaTeX: MIT License, (c) Khan Academy and other contributors; 字体: SIL Open Font License 1.1 */\n%s\n</style>" % (KATEX_VER, katex_css()),
+        train_body_claude,
+        "<script>\n/* KaTeX %s — MIT License, (c) Khan Academy and other contributors. https://github.com/KaTeX/KaTeX */\n%s\n</script>" % (KATEX_VER, katex_js),
+        "<script>\n" + train_js + "\n</script>"])
+    open(os.path.join(ROOT, "dist/train-lab.html"), "w", encoding="utf8").write(train_claude)
+    open(os.path.join(ROOT, "dist/train-preview.html"), "w", encoding="utf8").write(
+        '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>' + RESET + '</style></head><body>' + train_claude + '</body></html>')
+
+print("built: %.0f KB (js %.0f KB, katex css %.0f KB); index.html %.0f KB%s; teen/index.html %.0f KB%s%s%s" % (len(page.encode()) / 1024, len(js.encode()) / 1024, len(katex_css().encode()) / 1024, len(zh_page.encode()) / 1024,
       "; en/index.html %.0f KB" % (len(en_page.encode()) / 1024) if en_page else "; 没有 i18n/en，只生成了中文页", len(teen_page.encode()) / 1024,
       "; ml/index.html %.0f KB" % (len(ml_page.encode()) / 1024) if ml_page else "",
-      "; cases/index.html %.0f KB" % (len(cases_page.encode()) / 1024) if cases_page else ""))
+      "; cases/index.html %.0f KB" % (len(cases_page.encode()) / 1024) if cases_page else "",
+      "; train/index.html %.0f KB" % (len(train_page.encode()) / 1024) if train_page else ""))

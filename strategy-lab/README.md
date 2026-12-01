@@ -16,6 +16,8 @@ A place to run quantitative-strategy experiments in the browser: pick a game, a 
 
 **▶ 数据分析案例（中文）/ Data analysis case studies (in Chinese):** https://zechenbian.github.io/strategy-lab/cases/
 
+**▶ 训练调试实验室（中文）/ Training debugging lab (in Chinese):** https://zechenbian.github.io/strategy-lab/train/
+
 页面右上角的按钮在中文和英文之间切换，切换后当前的玩法、世界、规则和参数都还在。The button at the top right switches between Chinese and English and keeps the current game, world, rule and parameters.
 
 ---
@@ -123,6 +125,12 @@ A place to run quantitative-strategy experiments in the browser: pick a game, a 
 每个案例的开头写着它对应的面试题，结尾是面试官会追问的问题和回答。“在机器学习实验室里继续”把案例整理好的那张表交给机器学习实验室（同一个网站，数据只存在这台电脑的浏览器里），那边打开时直接选中它，可以换各种算法；也可以下载成 CSV。
 
 页面打开之后不再联网（界面字体除外），不要账号。案例是数据文件（`src/cases/case-*.js`）：每一步是一个往页面里写文字、表格、图和控件的函数，算的部分（`compute`）不碰页面，测试直接调用。三份真实数据为了嵌进页面重新编码过，数值不变，来源与许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+
+### 训练调试实验室
+
+[train/](train/) 是另一张单独的页面（中文），外观和机器学习实验室一样，走法不同：训练神经网络时怎么调试，拆成八步，一步只多一个会出问题的环节——学习率、小批量的噪声、神经网络与初始化、泛化、Adam 与学习率表、语言模型、变分蒙特卡洛、强化学习。一次只开放一步；每一步先做实验，再写下预测并锁定，锁定以后才放出答案对照、讲解和一张调试卡（什么症状、什么原因、怎么办）。“复制我的答案”把预测和实验记录整理成一段文字，贴给 Claude 核对。
+
+现在开放的是第 1 步（学习率）：一维的抛物线（曲率藏起来，自己推算）、二维的狭长山谷（比三个条件数下的最少步数）、真实的房价数据（Ames，和数据分析案例是同一份）在原始单位、只减均值、标准化三种写法下做梯度下降。前两个是模拟的，页面上都标着。右栏的 AI 和机器学习实验室共用同一份设置；锁定之前它拿不到预测题的答案。每一步是一个数据文件（`src/train/step*.js`），框架在 `src/train/app.js`。
 
 ### 数字是在你的电脑上现算的
 
