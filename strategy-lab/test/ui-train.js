@@ -91,11 +91,15 @@ const MOCK = () => {
     const best = (await state(page)).steps["1"].best;
     ok(best[10] <= 13 && best[100] <= 110 && best[1000] <= 1100, "1b：最好的学习率附近，步数接近理论最好（11 / 100 / 981）", best);
     ok(best[1000] / best[100] > 7 && best[1000] / best[100] < 14, "1b：κ 大 10 倍，步数约多 10 倍");
+    const v0 = +(await text(page, "#exp-1b .tr-val")); await page.click("#eta2-up"); const v1 = +(await text(page, "#exp-1b .tr-val"));
+    ok(Math.abs(v1 / v0 - 1.01) < 0.002, "1b：“+”把学习率调大 1%", [v0, v1]);
     await setLog(page, "eta2", 0.01, 3, 2.5);
     ok(/到不了/.test(await text(page, "#exp-1b .tr-tiles")) && /越跳越远/.test(await text(page, "#exp-1b .tr-status")), "1b：η > 2 时到不了");
 
     await page.click('#exp-1c .chip[data-v="std"]'); await setLog(page, "eta3", 1e-9, 3, 0.5);
     ok(/0\.754 \/ 0\.754/.test(await text(page, "#exp-1c .tr-tiles")), "1c：标准化以后 500 步到最好的拟合（R² 0.754）", await text(page, "#exp-1c .tr-tiles"));
+    await page.click('#exp-1c .chip[data-v="center"]');
+    ok(/R² 小于 0/.test(await text(page, "#exp-1c .tr-status")), "1c：只减均值、学习率很小时 R² 为负，有一句说明", await text(page, "#exp-1c .tr-status"));
     await page.click('#exp-1c .chip[data-v="raw"]'); await setLog(page, "eta3", 1e-9, 3, 1e-6);
     ok(/发散了/.test(await text(page, "#exp-1c .tr-tiles")), "1c：原始单位、η = 1e-6 发散");
     await setLog(page, "eta3", 1e-9, 3, 3e-7);

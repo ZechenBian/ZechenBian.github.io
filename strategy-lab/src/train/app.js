@@ -73,19 +73,23 @@ var QLTrain = (function () {
   };
 
   /* ---------- 给每一步用的界面积木 ---------- */
-  /** 对数刻度的滑块：lo..hi，存的是 0..1000 的整数 */
+  /** 对数刻度的滑块：lo..hi，滑块存 0..1000 的整数；旁边的 −、+ 每次乘除 1.01，用来贴着边界微调（手机上手指拖不了那么准） */
   function logSlider(id, label, lo, hi, value, onInput, fmt) {
-    var L0 = Math.log10(lo), L1 = Math.log10(hi);
+    var L0 = Math.log10(lo), L1 = Math.log10(hi), cur = Math.min(hi, Math.max(lo, value));
     var toS = function (v) { return Math.round(1000 * (Math.log10(v) - L0) / (L1 - L0)); };
     var toV = function (s) { return Math.pow(10, L0 + (L1 - L0) * s / 1000); };
     var out = h("output", { class: "tr-val", for: id });
-    var inp = h("input", { type: "range", id: id, min: "0", max: "1000", step: "1", value: String(toS(value)), "aria-label": label });
-    function show() { var v = toV(+inp.value); out.textContent = (fmt || F.g)(v); return v; }
-    inp.addEventListener("input", function () { onInput(show()); });
+    var inp = h("input", { type: "range", id: id, min: "0", max: "1000", step: "1", value: String(toS(cur)), "aria-label": label });
+    function show() { out.textContent = (fmt || function (v) { return F.g(v, 4); })(cur); }
+    inp.addEventListener("input", function () { cur = toV(+inp.value); show(); onInput(cur); });
+    function nudge(f) { cur = Math.min(hi, Math.max(lo, cur * f)); inp.value = String(toS(cur)); show(); onInput(cur); }
     show();
-    var row = h("div", { class: "tr-ctl" }, h("label", { for: id, text: label }), inp, out);
-    row.get = function () { return toV(+inp.value); };
-    row.set = function (v) { inp.value = String(toS(v)); return show(); };
+    var fine = h("span", { class: "tr-fine" },
+      h("button", { class: "btn small", type: "button", id: id + "-dn", "aria-label": label + "调小 1%", title: "调小 1%", text: "−", onclick: function () { nudge(1 / 1.01); } }),
+      h("button", { class: "btn small", type: "button", id: id + "-up", "aria-label": label + "调大 1%", title: "调大 1%", text: "+", onclick: function () { nudge(1.01); } }));
+    var row = h("div", { class: "tr-ctl" }, h("label", { for: id, text: label }), inp, out, fine);
+    row.get = function () { return cur; };
+    row.set = function (v) { cur = Math.min(hi, Math.max(lo, v)); inp.value = String(toS(cur)); show(); return cur; };
     return row;
   }
   function chips(label, items, value, onPick) {
@@ -162,7 +166,7 @@ var QLTrain = (function () {
       "",
       "调试就是找出这五环里哪一环坏了。每一环都有一个“应该是多少”的参照值：开局的损失该多大、梯度该多大、损失最低不可能低于多少。读数偏离了参照值，问题就在那一环。",
       "",
-      "不同的训练方法只在两件事上不同：**哪些环节带噪声，哪些环节会随训练而变**。所以左栏的八步按这个排，每一步只多一个会出问题的环节：第 1 步什么噪声都没有，只有学习率；第 2 步梯度开始带噪声；……第 7 步连数据都由模型自己采样；第 8 步数据随策略一起变。"
+      "不同的训练方法只在两件事上不同：**哪些环节带噪声，哪些环节会随训练而变**。所以八步按这个排，每一步只多一个会出问题的环节：第 1 步什么噪声都没有，只有学习率；第 2 步梯度开始带噪声；……第 7 步连数据都由模型自己采样；第 8 步数据随策略一起变。"
     ].join("\n"), "div"));
     el.appendChild(h("section", { class: "tr-sec" }, h("h3", { text: "这一页怎么用" }), md([
       "1. **先做实验。** 每个实验有一个小任务，比如“找到一步就到谷底的学习率”。先自己摸，不用急着看答案。",
@@ -170,7 +174,7 @@ var QLTrain = (function () {
       "3. **看讲解。** 锁定以后才放出讲解，你的答案和正确答案并排对照，最后有一张调试卡：什么症状、什么原因、怎么办。",
       "4. **把答案交给 Claude。** 点“复制我的答案”，贴到和 Claude 的对话里。Claude 核对、回答你的疑问，再把下一步加到这一页。",
       "",
-      "有问题随时问右栏的 AI。锁定之前它不会直接告诉你预测题的答案，只会用提问帮你想。"
+      "有问题随时问 AI（右上角的按钮）。锁定之前它不会直接告诉你预测题的答案，只会用提问帮你想。"
     ].join("\n"))));
     var s1 = stepOf(1);
     if (s1) el.appendChild(h("div", { class: "tr-actions" }, h("button", { class: "btn primary", type: "button", id: "btnStart", text: locked(1) ? "回到第 1 步" : "开始第 1 步：学习率", onclick: function () { go(1); } })));

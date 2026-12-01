@@ -90,7 +90,7 @@
       ex.push(Math.max(r, 0));
     }
     var last = ex[ex.length - 1], r2 = blown ? NaN : 1 - 2 * (M.L(w)) / M.varY;
-    return { ex: ex, last: last, blown: blown || last > 1, r2: r2, r2opt: 1 - 2 * M.Lopt / M.varY };
+    return { ex: ex, last: last, blown: blown || last > 1, r2: r2, r2opt: 1 - 2 * M.Lopt / M.varY, b0: w[0] };
   }
 
   /* ---------- 画图 ---------- */
@@ -155,12 +155,12 @@
     }
     function renderLog() {
       U.clear(logTbl);
-      logTbl.appendChild(h("tr", null, h("th", { text: "第几步" }), h("th", { text: "w" }), h("th", { text: "损失 f(w)" }), h("th", { text: "这一步 w 乘了" })));
+      logTbl.appendChild(h("tr", null, h("th", { text: "第几步" }), h("th", { text: "w" }), h("th", { text: "损失（起点 = 1）" }), h("th", { text: "这一步 w 乘了" })));
       var start = Math.max(1, ws.length - 7);
-      if (ws.length === 1) logTbl.appendChild(h("tr", null, h("td", { text: "0" }), h("td", { text: U.F.n(W0, 3) }), h("td", { text: U.F.g(0.5 * lam * W0 * W0) }), h("td", { text: "—" })));
+      if (ws.length === 1) logTbl.appendChild(h("tr", null, h("td", { text: "0" }), h("td", { text: U.F.n(W0, 3) }), h("td", { text: "1" }), h("td", { text: "—" })));
       for (var t = start; t < ws.length; t++) {
         var r = ws[t] / ws[t - 1];
-        logTbl.appendChild(h("tr", null, h("td", { text: String(t) }), h("td", { text: U.F.g(ws[t], 4) }), h("td", { text: U.F.g(0.5 * lam * ws[t] * ws[t]) }), h("td", { class: Math.abs(r) > 1 ? "bad" : "", text: "×" + U.F.g(r, 3) })));
+        logTbl.appendChild(h("tr", null, h("td", { text: String(t) }), h("td", { text: U.F.g(ws[t], 4) }), h("td", { text: U.F.g(Math.pow(ws[t] / W0, 2)) }), h("td", { class: Math.abs(r) > 1 ? "bad" : "", text: "×" + U.F.g(r, 3) })));
       }
     }
     function renderChecks() {
@@ -249,8 +249,8 @@
   function exp1c(el, ctx) {
     var U = ctx.U, h = U.h, st = ctx.st, HS = houses();
     st.best3 = st.best3 || {}; st.eta3 = st.eta3 || {};
-    var mode = st.mode && HS.modes[st.mode] ? st.mode : "raw", DEF = { raw: 1e-7, center: 3e-6, std: 0.1 };
-    var t = U.tiles([[T3 + " 步后，多出来的损失", "", "占一开始的比例；最好是 0"], ["R²（你的 / 最好的）", ""], ["这种写法你的最好成绩", ""]]);
+    var mode = st.mode && HS.modes[st.mode] ? st.mode : "raw", DEF = { raw: 1e-9, center: 1e-8, std: 1e-3 };
+    var t = U.tiles([[T3 + " 步后，多出来的损失", "", "占一开始的比例；最好是 0"], ["R²（你的 / 最好的）", ""], ["截距（你的 / 最好的）", "", "千美元"], ["这种写法你的最好成绩", ""]]);
     var status = h("div", { class: "tr-status", role: "status" });
     var chBox = h("div", { class: "tr-chart" }), ch = U.chart(chBox, 230);
     var slider = U.logSlider("eta3", "学习率 η", 1e-9, 3, st.eta3[mode] || DEF[mode], function (v) { st.eta3[mode] = v; ctx.save(); update(); });
@@ -264,9 +264,10 @@
       var eta = slider.get(), r = houseRun(mode, eta, T3), M = HS.modes[mode];
       t.set(0, r.blown ? "发散了" : U.F.g(r.last * 100, 3) + "%", r.blown ? "bad" : r.last < 1e-6 ? "good" : "");
       t.set(1, (r.blown ? "—" : U.F.n(r.r2, 3)) + " / " + U.F.n(r.r2opt, 3));
+      t.set(2, (r.blown ? "—" : U.F.g(r.b0, 3)) + " / " + U.F.g(M.wopt[0], 3));
       if (!r.blown && (!(st.best3[mode] >= 0) || r.last < st.best3[mode])) { st.best3[mode] = r.last; ctx.save(); }
-      t.set(2, st.best3[mode] >= 0 ? U.F.g(st.best3[mode] * 100, 3) + "%" : "—");
-      status.textContent = r.blown ? "越跳越远：学习率超过了这种写法允许的上限。" : r.last < 1e-6 ? "到了：和最好的拟合几乎一样。" : r.ex[1] < r.ex[0] && r.last > 0.01 ? "在降，但 " + T3 + " 步以后还差得远。" : "";
+      t.set(3, st.best3[mode] >= 0 ? U.F.g(st.best3[mode] * 100, 3) + "%" : "—");
+      status.textContent = r.blown ? "越跳越远：学习率超过了这种写法允许的上限。" : r.last < 1e-6 ? "到了：和最好的拟合几乎一样。" : (r.ex[1] < r.ex[0] && r.last > 0.01 ? "在降，但 " + T3 + " 步以后还差得远。" : "") + (r.r2 < 0 ? "R² 小于 0：预测比“一律猜平均房价”还差。" : "");
       status.className = "tr-status" + (r.blown ? " bad" : "");
       var xs = [], ys = r.ex.slice(0, T3 + 1); for (var i = 0; i < ys.length; i++) xs.push(i);
       ch.set(lossSpec(xs, clampArr(ys, 1e-8, 1e2), "步数", "多出来的损失（比例）", [1e-8, 1e2], null));
@@ -298,11 +299,11 @@
       { id: "1b", label: "1b", title: "二维：狭长的山谷", render: exp1b,
         data: { real: false, text: "一个二次函数，两个方向的曲率由 κ 决定" },
         task: R`两个方向，一个陡一个平：$f(w)=\tfrac12\big(w_{\text{陡}}^2 + w_{\text{平}}^2/\kappa\big)$。$\kappa$ 叫条件数，是陡的方向和平的方向曲率之比。
-**任务**：三个 $\kappa$ 各找一个学习率，让损失降到初始的 1% 所需的步数尽量少。最好成绩会自动记下。` },
+**任务**：先在 $\kappa=10$ 找到步数最少的学习率（降到初始损失的 1%），再换成 100 和 1000：最好的学习率变了吗？步数变成了多少？三个 $\kappa$ 的最好成绩会自动记下。` },
       { id: "1c", label: "1c", title: "真实数据：房价的线性回归", render: exp1c,
         data: { real: true, text: "美国艾奥瓦州埃姆斯市 2006–2010 年的 2930 笔住宅成交（Ames Housing，De Cock 2011）", url: "https://doi.org/10.1080/10691898.2011.11889627" },
         task: R`用梯度下降拟合线性回归，从全零出发，跑 500 步。
-**任务**：三种写法各找一个不发散的学习率，看 500 步以后离最好的拟合还差多少。` }
+**任务**：三种写法各自从很小的学习率开始往上推，推到再大就发散为止，看 500 步以后离最好的拟合最少还差多少。最好成绩会自动记下。` }
     ],
     preds: [
       { id: "p1", kind: "choice", q: R`一个方向的曲率是 $\lambda$。学习率 $\eta$ 超过多少，这个方向一定越跳越远？`,
@@ -328,7 +329,7 @@ $$w_t=(1-\eta\lambda)^t w_0,\qquad f(w_t)=(1-\eta\lambda)^{2t} f(w_0).$$
 - 稳定要求 $\eta<2/\lambda_{\max}$：学习率的上限由**最陡**的方向决定；
 - 最平的方向每步乘以 $1-\eta\lambda_{\min}$，这个数不小于 $1-2/\kappa$（$\kappa=\lambda_{\max}/\lambda_{\min}$）：所需步数和 $\kappa$ 成正比，进度由**最平**的方向决定。
 
-学习率取 $\eta^*=2/(\lambda_{\max}+\lambda_{\min})$ 时，最陡和最平两个方向缩得一样快，每步乘以 $(\kappa-1)/(\kappa+1)$。
+学习率取 $\eta^*=2/(\lambda_{\max}+\lambda_{\min})$ 时，最陡和最平两个方向缩得一样快，每步乘以 $(\kappa-1)/(\kappa+1)$：这是长期看最快的学习率。降到某个固定目标的最少步数还和起点有关，所以 1b 里 $\kappa=10$ 时步数最少的 $\eta$ 比 $\eta^*\approx1.82$ 小一些，差一两步；$\kappa$ 越大，两者越接近。
 
 **回到房价。** 线性回归 $L(w)=\frac{1}{2n}\lVert Aw-y\rVert^2$ 的 Hessian 就是 $A^\top A/n$。原始单位下，面积和年份的平方在 $10^6$ 量级，而截距和“年份”几乎是同一个方向（年份都在 1971 附近），$\kappa$ 大到 $10^{10}$ 以上。标准化以后各个特征的方差都是 1，$\kappa$ 只剩个位数，几十步就到。
 

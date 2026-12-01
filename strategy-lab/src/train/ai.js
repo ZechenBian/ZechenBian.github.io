@@ -104,7 +104,7 @@
     host.appendChild(h("div", { class: "ai-h" }, h("h2", { text: NAME }), prov, h("button", { class: "iconbtn", type: "button", "aria-label": "收起 " + NAME + " 面板", text: "✕", onclick: function () { if (window.matchMedia("(max-width: 779.9px)").matches) T.setTab("res"); else T.openAI(false); } })));
     host.appendChild(h("div", { class: "ai-off", id: "aiOff", hidden: true }));
     host.appendChild(h("div", { class: "ai-log", id: "aiLog", "aria-live": "polite" }, h("div", { class: "ai-empty", id: "aiEmpty" })));
-    var ta = h("textarea", { id: "aiInput", placeholder: "问一个问题（⌘/Ctrl + Enter 发送）", "aria-label": "对 " + NAME + " 说", rows: "3" });
+    var ta = h("textarea", { id: "aiInput", placeholder: window.matchMedia("(pointer: coarse)").matches ? "问一个问题" : "问一个问题（⌘/Ctrl + Enter 发送）", "aria-label": "对 " + NAME + " 说", rows: "3" });
     ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } });
     function go() { var v = ta.value; if (busy || !v.trim()) return; ta.value = ""; send(v); }
     host.appendChild(h("div", { class: "ai-in" }, ta, h("div", { class: "row" }, h("span", { style: { flex: "1" } }),
