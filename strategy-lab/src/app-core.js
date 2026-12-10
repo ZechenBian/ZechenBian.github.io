@@ -39,7 +39,15 @@ var App = (function () {
     var el = h("div", { class: "toast", role: "status", text: msg }); document.body.appendChild(el);
     clearTimeout(toastT); toastT = setTimeout(function () { el.remove(); }, ms || 2600);
   }
-  A.h = h; A.$ = $; A.clear = clear; A.debounce = debounce; A.toast = toast;
+  /** 去另一张页面（青少年版 teen、机器学习实验室 ml、数据分析案例 cases）的链接。网站上是相对的目录地址（英文页在 en/ 下，要先上一级）；
+   *  在 Claude 里发布的那一份由构建时写进页面的 window.QL_LINKS 给出绝对地址（另一个 Artifact 或网站），在新标签页打开 */
+  function pageLink(key, attrs) {
+    var abs = window.QL_LINKS && window.QL_LINKS[key], a = { href: abs || (/^en/i.test(document.documentElement.getAttribute("lang") || "") ? "../" : "") + key + "/" }, k;
+    if (abs) { a.target = "_blank"; a.rel = "noopener"; }
+    for (k in attrs) a[k] = attrs[k];
+    return h("a", a);
+  }
+  A.h = h; A.$ = $; A.clear = clear; A.debounce = debounce; A.toast = toast; A.pageLink = pageLink;
   /** 数量是 1 时用 one，否则用 many。中文的量词不分单复数，所以调用的地方两个参数写的是同一段中文；英文版里它们分别被译成单数和复数 */
   A.n1 = function (n, one, many) { return n === 1 ? one : many; };
   /* 右栏的助手是谁。在 Claude 里打开页面时由宿主提供 Claude；放在普通网站上时没有，由使用者自带密钥接入一家服务商（src/ai.js）。

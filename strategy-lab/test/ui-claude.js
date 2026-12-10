@@ -74,6 +74,12 @@ let pass = 0, fail = 0; const ok = (c, name, d) => { if (c) pass++; else { fail+
   await page.evaluate(() => { window.__mock.delay = 15; window.__mock.failWith = "rate_limited"; }); await sendMsg("限流"); await page.waitForFunction(() => [...document.querySelectorAll(".msg-a")].pop().innerText.includes("用量上限"), null, { timeout: 8000 }); ok(true, "限流提示");
   await page.evaluate(() => { window.__mock.failWith = "not_granted"; }); await sendMsg("拒绝授权"); await page.waitForSelector("#aiOff:not([hidden])", { timeout: 8000 }); ok(await page.locator("#aiSend").isDisabled(), "未授权后面板停用");
   await page.screenshot({ path: SH("12-claude-end.png") });
+  // 11) 在 Claude 里发布的那一份上，去另外几张页面的链接：机器学习实验室去它的 Artifact，青少年版和数据分析案例去网站，都在新标签页打开；右上角的语言按钮（有的话）去英文的 Artifact，没有 data-dir（不拦点击）
+  await page.evaluate(() => window.App.openLobby()); await page.waitForSelector("#lbML", { timeout: 8000 });
+  const lk = await page.evaluate(() => ["lbML", "lbTeen", "lbCases"].map(id => { const a = document.getElementById(id); return [a.getAttribute("href"), a.target, a.rel]; }).concat([(() => { const b = document.getElementById("btnLang"); return b ? [b.getAttribute("href"), b.target, b.getAttribute("data-dir")] : null; })()]));
+  ok(/^https:\/\/claude\.ai\/artifact\/[A-Za-z0-9]+$/.test(lk[0][0]) && lk[0][1] === "_blank" && lk[0][2] === "noopener", "大厅里“机器学习实验室”去它的 Artifact，新标签页打开", JSON.stringify(lk[0]));
+  ok(lk[1][0] === "https://zechenbian.github.io/strategy-lab/teen/" && lk[2][0] === "https://zechenbian.github.io/strategy-lab/cases/" && lk[1][1] === "_blank" && lk[2][1] === "_blank", "青少年版和数据分析案例去网站", JSON.stringify([lk[1], lk[2]]));
+  ok(!lk[3] || (/^https:\/\/claude\.ai\/artifact\/[A-Za-z0-9]+$/.test(lk[3][0]) && lk[3][1] === "_blank" && lk[3][2] === null), "语言按钮（有的话）去英文的 Artifact，不拦点击", JSON.stringify(lk[3]));
   console.log(`\n${pass} passed, ${fail} failed`); console.log("page logs:", logs.length ? "\n" + logs.join("\n") : "none");
   await t.close(); process.exitCode = fail ? 1 : 0;
 })().catch(e => { console.error("TEST CRASHED:", e.message.split("\n").slice(0, 4).join("\n")); process.exit(1); });

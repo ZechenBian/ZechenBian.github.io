@@ -5,7 +5,10 @@
 index.html              独立的网页（中文）：一个文件，双击或放到任何静态网站上都能用（公式库也内联了）
 en/index.html           独立的网页（英文）：同一份源码，构建时把给人看的中文换成 i18n/en/ 里的译文（见 i18n/README.md）
 dist/strategy-lab.html  在 Claude 里发布用（不带 <html>/<head>，发布时会被套上外壳；公式库从 CDN 取）
-dist/preview.html       本地测试用（套上与发布外壳等价的壳）
+dist/strategy-lab-en.html  同上，英文
+dist/preview.html、dist/preview-en.html  本地测试用（套上与发布外壳等价的壳）
+在 Claude 里发布的是三个互相链接的 Artifact（中文、英文、机器学习实验室），地址写在下面的 ARTIFACTS 里：中文页右上角的 English 按钮
+去英文的 Artifact，大厅里"机器学习实验室"去它的 Artifact，青少年版和数据分析案例去网站；跨 Artifact 的链接都在新标签页打开。
 
 需要 KaTeX 的发行文件：先 `npm install`（装到 node_modules/katex），或者用环境变量 KATEX_DIR 指到 katex/dist。
 英文版另外需要 Node.js 和 acorn（npm install 会装）；没有 i18n/ 目录时只生成中文的。"""
@@ -55,28 +58,42 @@ assert "</script" not in samples.lower()
 BODY = rd("src/body.html"); LANG_SLOT = "      <!--LANG-->\n"
 assert BODY.count(LANG_SLOT) == 1
 FONTS = "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Serif+SC:wght@700&display=swap"
-page = "\n".join([
-    "<title>策略实验室</title>",
-    '<link rel="stylesheet" href="%s">' % FONTS,
-    "<style>\n" + src("styles.css") + "\n</style>",
-    "<style>\n/* KaTeX %s 的样式，字体内联 */\n%s\n</style>" % (KATEX_VER, katex_css()),
-    BODY.replace(LANG_SLOT, ""),
-    '<script type="application/json" id="ql-samples">%s</script>' % samples,
-    '<script src="https://cdn.jsdelivr.net/npm/katex@%s/dist/katex.min.js" defer></script>' % KATEX_VER,
-    "<script>\n" + js + "\n</script>",
-])
+SITE = "https://zechenbian.github.io/strategy-lab/"
+# 在 Claude 里发布的三个 Artifact 的地址（页面之间的链接用）。新开一个 Artifact 时它还没有地址：先留空（中文页就不放去英文版的按钮），发布后填进来再构建一次
+ARTIFACTS = {"zh": "https://claude.ai/artifact/Cy1MadPUE5ZguVgCgx1xae", "en": "https://claude.ai/artifact/4KwvsxirCtbe9c7YHyPjkK", "ml": "https://claude.ai/artifact/5wt5wKnEBQ7MusHxhcFd3c"}
+# 大厅里去另外几张页面的链接（src/app-core.js 的 pageLink 读 window.QL_LINKS）：机器学习实验室去它的 Artifact，另外两张只有网站上有
+LINKS = {"ml": ARTIFACTS["ml"] or SITE + "ml/", "teen": SITE + "teen/", "cases": SITE + "cases/"}
+LINKS_SCRIPT = "<script>window.QL_LINKS = %s;</script>" % json.dumps(LINKS)
+BTN_EN_CLAUDE = ('<a class="btn" id="btnLang" href="%s" data-lang="en" hreflang="en" lang="en" title="Switch to English" target="_blank" rel="noopener"><span class="lang-long">English</span><span class="lang-short">EN</span></a>' % ARTIFACTS["en"]
+                 if ARTIFACTS["en"] else "")
+BTN_ZH_CLAUDE = '<a class="btn" id="btnLang" href="%s" data-lang="zh" hreflang="zh-CN" lang="zh-CN" title="切换到中文" target="_blank" rel="noopener">中文</a>' % ARTIFACTS["zh"]
+def claude_page(js, body, samples, title, lang_btn, pre_script):
+    """在 Claude 里发布的那一份：只是页面的内容，Artifact 会套上自己的文档骨架；公式库从 CDN 取。lang_btn：去另一种语言的 Artifact 的按钮"""
+    return "\n".join([
+        "<title>%s</title>" % title,
+        '<link rel="stylesheet" href="%s">' % FONTS,
+        "<style>\n" + src("styles.css") + "\n</style>",
+        "<style>\n/* KaTeX %s 的样式，字体内联 */\n%s\n</style>" % (KATEX_VER, katex_css()),
+        body.replace(LANG_SLOT, "      " + lang_btn + "\n" if lang_btn else ""),
+        '<script type="application/json" id="ql-samples">%s</script>' % samples,
+        '<script src="https://cdn.jsdelivr.net/npm/katex@%s/dist/katex.min.js" defer></script>' % KATEX_VER,
+        LINKS_SCRIPT + pre_script,
+        "<script>\n" + js + "\n</script>",
+    ])
+RESET = ':root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif;background:#fafaf8}img{max-width:100%}[hidden]{display:none!important}'
+def shell(content):
+    """本地测试用：套上和 Artifact 一样的骨架"""
+    return ('<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'
+            + RESET + '</style></head><body>' + content + '</body></html>')
+page = claude_page(js, BODY, samples, "策略实验室", BTN_EN_CLAUDE, "")
 os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)
 open(os.path.join(ROOT, "dist/strategy-lab.html"), "w", encoding="utf8").write(page)
-RESET = ':root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif;background:#fafaf8}img{max-width:100%}[hidden]{display:none!important}'
-shell = ('<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'
-         + RESET + '</style></head><body>' + page + '</body></html>')
-open(os.path.join(ROOT, "dist/preview.html"), "w", encoding="utf8").write(shell)
+open(os.path.join(ROOT, "dist/preview.html"), "w", encoding="utf8").write(shell(page))
 
 # 独立的网页：完整的文档；公式库内联（不依赖 CDN）；字体样式不阻塞首屏（连不上 Google Fonts 时用系统字体）
 katex_js = open(os.path.join(KATEX, "katex.min.js"), encoding="utf8").read()
 assert "</script" not in katex_js.lower()
 ICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232a78d6'/%3E%3Cpath d='M6 22l6-7 5 4 9-11' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
-SITE = "https://zechenbian.github.io/strategy-lab/"
 def standalone(lang, js, body, samples, title, desc, noscript, lang_btn, head_extra, pre_script):
     """一张完整的页面。lang_btn：去另一种语言的按钮；head_extra：放在 <head> 里的附加内容；pre_script：主脚本之前执行的一小段"""
     return "\n".join([
@@ -151,6 +168,10 @@ if HAS_EN:
                          "This page needs JavaScript to run.", BTN_ZH, "", '<script>window.QL_LIVE_SIG = "%s";</script>' % sig)
     os.makedirs(os.path.join(ROOT, "en"), exist_ok=True)
     open(os.path.join(ROOT, "en/index.html"), "w", encoding="utf8").write(en_page)
+    # 在 Claude 里发布的英文版（dist/strategy-lab-en.html）：和中文的那一份一样，按钮指向中文的 Artifact
+    page_en = claude_page(js_en, tr(BODY, "body.html", "html"), tr(samples, "samples.json", "text"), "Strategy Lab", BTN_ZH_CLAUDE, '<script>window.QL_LIVE_SIG = "%s";</script>' % sig)
+    open(os.path.join(ROOT, "dist/strategy-lab-en.html"), "w", encoding="utf8").write(page_en)
+    open(os.path.join(ROOT, "dist/preview-en.html"), "w", encoding="utf8").write(shell(page_en))
 # 青少年版（teen/index.html）：另一张独立的页面，只用引擎的几个文件，没有公式库、不取外部字体，中文。源码在 src/teen/，不进英文版的翻译流程
 TEEN_JS = ["core.js", "shop.js", "quest.js", "sandbox.js", "jobs.js", "teen/games.js", "teen/lessons.js", "teen/app.js"]
 teen_js = "/* %s\n   Not open source. %s */\n" % (COPY, LICENSE_URL) + "\n".join("/* ===== %s ===== */\n%s" % (f, src(f)) for f in TEEN_JS)
@@ -214,11 +235,11 @@ if "ml/main.js" in ML_JS:
 
     # 在 Claude 里打开的版本（dist/ml-lab.html）：发布成 Claude 里的 Artifact，声明 sample 能力，AI 就是打开页面的人自己的 Claude
     # （window.claude.use("sample")，不用密钥，用的是自己账号的额度）。和 dist/strategy-lab.html 一样只是页面的内容，Artifact 会套上
-    # 自己的文档骨架。回到策略实验室的链接改成网站的绝对地址。那里页面不能自己联网：另外声明 mcp 能力，经 Claude 桌面版调用
+    # 自己的文档骨架。回到策略实验室的链接改成策略实验室的 Artifact（数据分析案例只有网站上有）。那里页面不能自己联网：另外声明 mcp 能力，经 Claude 桌面版调用
     # host:mllab-engine（python -m mllab_engine --mcp）和 host:claude_browser（桌面版自带的浏览器），见 src/ml/engine.js、web.js。
     # 发布时的 capabilities：{"sample": {}, "mcp": {"servers": [{"server": "host:mllab-engine", "tools": [info, examples, fetch_url, read_blob,
     # run_upload, run_start, run_events, run_cancel]}, {"server": "host:claude_browser", "tools": [preview_start, navigate, get_page_text]}]}}
-    ml_body = rd("src/ml/body.html"); ml_body_claude = ml_body.replace('href="../"', 'href="%s" target="_blank" rel="noopener"' % SITE).replace('href="../cases/"', 'href="%scases/" target="_blank" rel="noopener"' % SITE)
+    ml_body = rd("src/ml/body.html"); ml_body_claude = ml_body.replace('href="../"', 'href="%s" target="_blank" rel="noopener"' % ARTIFACTS["zh"]).replace('href="../cases/"', 'href="%scases/" target="_blank" rel="noopener"' % SITE)
     assert ml_body_claude != ml_body, "回到策略实验室的链接变了：改一下这里"
     ml_claude = "\n".join([
         "<title>机器学习实验室</title>",
@@ -233,8 +254,7 @@ if "ml/main.js" in ML_JS:
         "<script>\n" + ml_js + "\n</script>"])
     open(os.path.join(ROOT, "dist/ml-lab.html"), "w", encoding="utf8").write(ml_claude)
     # 测试用：套上和 Artifact 一样的骨架（test/ui-ml-claude.js 在里面装一个假的 window.claude）
-    open(os.path.join(ROOT, "dist/ml-preview.html"), "w", encoding="utf8").write(
-        '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>' + RESET + '</style></head><body>' + ml_claude + '</body></html>')
+    open(os.path.join(ROOT, "dist/ml-preview.html"), "w", encoding="utf8").write(shell(ml_claude))
 
 # 数据分析案例（cases/index.html）：另一张独立的页面，中文，不进英文版的翻译流程。源码在 src/cases/：
 # 八步框架下的几个完整案例（真实数据与模拟数据），每一步的数字都在浏览器里现算；共用策略实验室的内核（随机数）、图表和公式渲染

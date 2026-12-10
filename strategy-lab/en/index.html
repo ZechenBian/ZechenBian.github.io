@@ -12034,7 +12034,15 @@ var App = (function () {
     var el = h("div", { class: "toast", role: "status", text: msg }); document.body.appendChild(el);
     clearTimeout(toastT); toastT = setTimeout(function () { el.remove(); }, ms || 2600);
   }
-  A.h = h; A.$ = $; A.clear = clear; A.debounce = debounce; A.toast = toast;
+  /** 去另一张页面（青少年版 teen、机器学习实验室 ml、数据分析案例 cases）的链接。网站上是相对的目录地址（英文页在 en/ 下，要先上一级）；
+   *  在 Claude 里发布的那一份由构建时写进页面的 window.QL_LINKS 给出绝对地址（另一个 Artifact 或网站），在新标签页打开 */
+  function pageLink(key, attrs) {
+    var abs = window.QL_LINKS && window.QL_LINKS[key], a = { href: abs || (/^en/i.test(document.documentElement.getAttribute("lang") || "") ? "../" : "") + key + "/" }, k;
+    if (abs) { a.target = "_blank"; a.rel = "noopener"; }
+    for (k in attrs) a[k] = attrs[k];
+    return h("a", a);
+  }
+  A.h = h; A.$ = $; A.clear = clear; A.debounce = debounce; A.toast = toast; A.pageLink = pageLink;
   /** 数量是 1 时用 one，否则用 many。中文的量词不分单复数，所以调用的地方两个参数写的是同一段中文；英文版里它们分别被译成单数和复数 */
   A.n1 = function (n, one, many) { return n === 1 ? one : many; };
   /* 右栏的助手是谁。在 Claude 里打开页面时由宿主提供 Claude；放在普通网站上时没有，由使用者自带密钥接入一家服务商（src/ai.js）。
@@ -15030,12 +15038,12 @@ var App = (function () {
     var m = A.modal("Lobby", [
       h("p", { class: "lb-lead", text: "Ways to play with other people. This page has no server of its own: anything you want others to see, you post to GitHub yourself, and live rooms go through public relays. Without a network connection, everything you play on your own still works." }),
       grid,
-      // 青少年版是另一张页面（teen/），只有中文：先亲手打一局，再学编程和算法的基本想法，最后自己写一条规则
-      h("p", { class: "note lb-teen" }, h("a", { href: (/^en/i.test(document.documentElement.getAttribute("lang") || "") ? "../" : "") + "teen/", id: "lbTeen", text: "Teen edition" }), h("span", { text: ": an entry point for secondary-school students. Play an episode by hand first, then learn the basic ideas of programming and algorithms, then write a rule of your own (in Chinese)." })),
+      // 青少年版是另一张页面（teen/），只有中文：先亲手打一局，再学编程和算法的基本想法，最后自己写一条规则。三个链接在 Claude 里发布的那一份上指向别处（A.pageLink）
+      h("p", { class: "note lb-teen" }, A.pageLink("teen", { id: "lbTeen", text: "Teen edition" }), h("span", { text: ": an entry point for secondary-school students. Play an episode by hand first, then learn the basic ideas of programming and algorithms, then write a rule of your own (in Chinese)." })),
       // 机器学习实验室也是另一张页面（ml/），只有中文
-      h("p", { class: "note lb-teen" }, h("a", { href: (/^en/i.test(document.documentElement.getAttribute("lang") || "") ? "../" : "") + "ml/", id: "lbML", text: "Machine Learning Lab" }), h("span", { text: ": machine-learning experiments in the browser. Four kinds of task (tabular data, time series, images and lattices, research toy problems), dozens of built-in algorithms, or have an AI write one; learning curves, a leaderboard with paired tests, model internals and animated replays of training (in Chinese)." })),
+      h("p", { class: "note lb-teen" }, A.pageLink("ml", { id: "lbML", text: "Machine Learning Lab" }), h("span", { text: ": machine-learning experiments in the browser. Four kinds of task (tabular data, time series, images and lattices, research toy problems), dozens of built-in algorithms, or have an AI write one; learning curves, a leaderboard with paired tests, model internals and animated replays of training (in Chinese)." })),
       // 数据分析案例也是另一张页面（cases/），只有中文
-      h("p", { class: "note lb-teen" }, h("a", { href: (/^en/i.test(document.documentElement.getAttribute("lang") || "") ? "../" : "") + "cases/", id: "lbCases", text: "Data analysis case studies" }), h("span", { text: ": a few complete data-analysis examples (bike-share demand, demand at a dock when it runs out of bikes, house prices, whether S&P 500 returns can be predicted), each taken through eight steps from defining the problem to validation, with every number computed in your browser (in Chinese)." }))
+      h("p", { class: "note lb-teen" }, A.pageLink("cases", { id: "lbCases", text: "Data analysis case studies" }), h("span", { text: ": a few complete data-analysis examples (bike-share demand, demand at a dock when it runs out of bikes, house prices, whether S&P 500 returns can be predicted), each taken through eight steps from defining the problem to validation, with every number computed in your browser (in Chinese)." }))
     ], { cls: "lbm", focus: ".lb-card .btn" });
     return m;
   };
@@ -19034,12 +19042,13 @@ var App = (function () {
   // 右栏自动展开：在 Claude 里，或者独立的网页里已经接入了 AI。还没接入时不占地方，等人去点
   if (window.innerWidth >= 1240 && (A.aiHost || (window.QLAI && QLAI.ready()))) A.openClaude(true);
   A.requestRun("commit");
-  // 语言切换（独立的网页才有）：两种语言是两张页面，共用本机保存的状态，所以切过去以后玩法、世界、规则和参数都还在
+  // 语言切换：两种语言是两张页面。独立的网页上两张页面共用本机保存的状态，所以切过去以后玩法、世界、规则和参数都还在；
+  // 在 Claude 里发布的那一份上，按钮指向另一种语言的 Artifact（没有 data-dir），按 href 走，在新标签页打开
   var bl = $("btnLang");
   if (bl) bl.addEventListener("click", function (e) {
     try { A.persistNow(); } catch (x) {}
     try { localStorage.setItem("ql.lang", bl.getAttribute("data-lang")); } catch (x) {}
-    if (location.protocol !== "file:") { e.preventDefault(); location.href = bl.getAttribute("data-dir"); }      // 网站上用目录的地址；从硬盘上打开时按 href 里写的文件名走
+    if (location.protocol !== "file:" && bl.getAttribute("data-dir")) { e.preventDefault(); location.href = bl.getAttribute("data-dir"); }      // 网站上用目录的地址；从硬盘上打开时按 href 里写的文件名走
   });
   // 离开页面：立刻存一次。平时的保存晚 400 毫秒才落盘，最后那一下改动（刚点的"知道了"、刚钉的对比）不能丢
   window.addEventListener("pagehide", function () { try { A.persistNow(); } catch (e) {} });
