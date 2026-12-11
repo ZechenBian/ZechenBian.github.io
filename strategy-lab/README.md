@@ -153,7 +153,7 @@ A place to run quantitative-strategy experiments in the browser: pick a game, a 
 - **转发代理**（设置里的“高级”）：服务商不允许网页直接调用时，要有一个小程序把请求转过去，并给回答加上允许跨域读取的响应头。页面请求的地址是 `<代理地址>/<完整的接口地址>`。代理能看到你的密钥，只用你自己部署的。仓库里为另一个项目写的 [tianxia/ai-proxy.mjs](../tianxia/ai-proxy.mjs) 是这种代理的一个例子（它的使用范围以 [LICENSE](../LICENSE) 为准）。
 - 不接入 AI 也不影响别的：世界、规则、图表、参数扫描和手册都在本地运行；规则的代码可以自己改（左栏规则下面的“代码与说明”）。
 
-这个页面最初是在 Claude 里运行的；在那里打开时，右栏直接用 Claude，不需要密钥。
+这个页面最初是在 Claude 里运行的；在那里打开时，右栏直接用 Claude，不需要密钥。Claude 里的是三个互相链接的 Artifact（中文、英文、机器学习实验室），由 `python3 build.py` 生成的 `dist/strategy-lab.html`、`dist/strategy-lab-en.html`、`dist/ml-lab.html` 发布，地址写在 `build.py` 的 `ARTIFACTS` 里：中文页右上角的 English 按钮去英文的那一个，大厅里的“机器学习实验室”去它的那一个，青少年版和数据分析案例去网站；跨 Artifact 的链接在新标签页打开。
 
 ### 数据
 
@@ -184,7 +184,7 @@ strategy-lab/
 
 ```sh
 npm install                      # 取 KaTeX 的发行文件；英文版的生成工具要用 acorn，测试要用 Playwright
-python3 build.py                 # 生成 index.html、en/index.html、teen/index.html、ml/index.html 和 cases/index.html（以及 dist/ 下在 Claude 里发布用的那一份）
+python3 build.py                 # 生成 index.html、en/index.html、teen/index.html、ml/index.html 和 cases/index.html（以及 dist/ 下在 Claude 里发布用的三份）
 npx playwright install chromium  # 只有跑界面测试才需要
 sh test/run-all.sh               # 全部测试，要半个多小时
 ```
@@ -330,7 +330,7 @@ To connect: click "AI" at the top right, then "Connect an AI…", choose a provi
 - **Forwarding proxy** (under "Advanced" in the settings): when a provider blocks calls from web pages, a small relay has to pass the request on and add the response headers that let the page read the reply. The page requests `<proxy address>/<full API URL>`. The proxy sees your key, so use only one you deployed yourself. [tianxia/ai-proxy.mjs](../tianxia/ai-proxy.mjs), written for another project in this repository, is an example of such a relay (what it may be used for is governed by the [LICENSE](../LICENSE)).
 - Everything else works without an AI: worlds, rules, charts, parameter sweeps and the handbook all run locally, and you can edit a rule's code yourself under "Code & notes" below the rule in the left column.
 
-The page was first built to run inside Claude; opened there, the panel uses Claude directly and needs no key.
+The page was first built to run inside Claude; opened there, the panel uses Claude directly and needs no key. Inside Claude it is three Artifacts that link to each other (Chinese, English, the machine-learning lab), published from `dist/strategy-lab.html`, `dist/strategy-lab-en.html` and `dist/ml-lab.html` as written by `python3 build.py`, with their addresses in `ARTIFACTS` in `build.py`: the English button at the top of the Chinese page goes to the English one, "机器学习实验室" in the lobby goes to its own, the teen edition and the data-analysis cases go to the website; links across Artifacts open in a new tab.
 
 ### Data
 
@@ -342,7 +342,7 @@ The page was first built to run inside Claude; opened there, the panel uses Clau
 
 ```sh
 npm install                      # fetches the KaTeX distribution files; the English build uses acorn and the tests use Playwright
-python3 build.py                 # writes index.html, en/index.html, teen/index.html, ml/index.html and cases/index.html (and the build for publishing inside Claude, under dist/)
+python3 build.py                 # writes index.html, en/index.html, teen/index.html, ml/index.html and cases/index.html (and the three builds for publishing inside Claude, under dist/)
 npx playwright install chromium  # only needed for the browser tests
 sh test/run-all.sh               # the whole suite, a little over half an hour
 ```

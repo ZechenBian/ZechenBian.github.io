@@ -305,9 +305,12 @@ const { probe, ALLOW, clipped } = require("./en-probe.js");   // 汉字探头、
   await page.waitForSelector(".crit .big", { timeout: 20000 });
   ok(/quantlab\/index\.html$|strategy-lab\/index\.html$/.test(page.url()) && (await page.title()) === "策略实验室", "再切回中文页", page.url());
   await t.close(); await api.close();
-  // 在 Claude 里发布的那一份没有语言按钮
-  const dist = fs.readFileSync(path.join(__dirname, "../dist/strategy-lab.html"), "utf8");
-  ok(!/btnLang"/.test(dist.replace(/<script>[\s\S]*$/, "")) && !/<!--LANG-->/.test(dist), "在 Claude 里发布的那一份没有语言按钮");
+  // 在 Claude 里发布的那两份：中文页的语言按钮（英文的 Artifact 有地址之后才有）指向英文的 Artifact，英文页的指向中文的 Artifact；都没有 data-dir（不拦点击），槽位已经填掉
+  const dist = fs.readFileSync(path.join(__dirname, "../dist/strategy-lab.html"), "utf8").replace(/<script>[\s\S]*$/, ""), distEn = fs.readFileSync(path.join(__dirname, "../dist/strategy-lab-en.html"), "utf8").replace(/<script>[\s\S]*$/, "");
+  const btn = m => { const x = /<a class="btn" id="btnLang" href="([^"]*)"([^>]*)>/.exec(m); return x ? { href: x[1], dir: /data-dir=/.test(x[2]), blank: /target="_blank"/.test(x[2]) } : null; };
+  const bz = btn(dist), be = btn(distEn);
+  ok(!/<!--LANG-->/.test(dist) && !/<!--LANG-->/.test(distEn) && (!bz || (/^https:\/\/claude\.ai\/artifact\/[A-Za-z0-9]+$/.test(bz.href) && !bz.dir && bz.blank)), "在 Claude 里发布的中文页：语言按钮（有的话）指向英文的 Artifact，不拦点击", JSON.stringify(bz));
+  ok(be && be.href === "https://claude.ai/artifact/Cy1MadPUE5ZguVgCgx1xae" && !be.dir && be.blank && /<title>Strategy Lab<\/title>/.test(distEn) && /window\.QL_LINKS = \{/.test(fs.readFileSync(path.join(__dirname, "../dist/strategy-lab-en.html"), "utf8")), "在 Claude 里发布的英文页：“中文”按钮指向中文的 Artifact，大厅的链接表在", JSON.stringify(be));
 
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

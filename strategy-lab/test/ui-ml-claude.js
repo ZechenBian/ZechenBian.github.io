@@ -15,7 +15,7 @@ function need(name, fallback) { try { return require(name); } catch (e) { return
 const { chromium } = need("playwright", "/opt/npm-tools/node_modules/playwright");
 const { ok, section, done } = require("./harness.js");
 const { reply } = require("./ml-mock-replies.js");
-const ROOT = path.join(__dirname, ".."), PAGE = path.join(ROOT, "dist/ml-preview.html"), SITE = "https://zechenbian.github.io/strategy-lab/";
+const ROOT = path.join(__dirname, ".."), PAGE = path.join(ROOT, "dist/ml-preview.html"), SITE = "https://zechenbian.github.io/strategy-lab/", LAB_ARTIFACT = "https://claude.ai/artifact/Cy1MadPUE5ZguVgCgx1xae";
 
 /** 假的 window.claude：只认 "sample"；回答由测试进程给（__reply），一小段一小段地流出来 */
 const MOCK = `(() => {
@@ -153,7 +153,7 @@ function pageSite() {
     section("页面本身");
     const top = await page.evaluate(() => ({ title: document.title, lab: document.getElementById("btnLab").href, target: document.getElementById("btnLab").target, ai: document.getElementById("btnAI").textContent }));
     ok(top.title === "机器学习实验室", "标题是“机器学习实验室”", top.title);
-    ok(top.lab === SITE && top.target === "_blank", "“策略实验室”链接到网站，在新窗口打开", JSON.stringify(top));
+    ok(top.lab === LAB_ARTIFACT && top.target === "_blank", "“策略实验室”链接到它的 Artifact，在新窗口打开", JSON.stringify(top));
     ok(top.ai === "Claude", "顶栏的 AI 按钮叫 Claude", top.ai);
 
     section("AI 就是 Claude：不用接入、不用密钥");
