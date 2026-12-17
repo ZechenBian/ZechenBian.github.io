@@ -51,7 +51,7 @@
     for (let i = 0; i <= N; i++) tab[i] = m.rhoRel(Math.max(1, Rmax * 1.05 * i / N));
     const rho = (r) => { const f = Math.min(N, r / (Rmax * 1.05) * N), i = Math.floor(f), u = f - i; return i >= N ? tab[N] : tab[i] * (1 - u) + tab[i + 1] * u; };
     const rnd = mulberry32(st.seed), gal = []; let tries = 0;
-    while (gal.length < NGAL && tries++ < 60000) { const x = (rnd() * 2 - 1) * Rmax, y = (rnd() * 2 - 1) * Rmax, z = (rnd() * 2 - 1) * SLAB * Rmax; if (x * x + y * y > Rmax * Rmax) continue; const r = Math.hypot(x, y, z), rh = rho(r); if (rnd() * 1.3 > rh) continue; gal.push({ x, y, z, c: dens(Math.round((rh * 0.85 + 0.35) * 12) / 12), b: 0.55 + 0.45 * rnd(), sz: 0.8 + 0.9 * rnd() }); }
+    while (gal.length < NGAL && tries++ < 60000) { const x = (rnd() * 2 - 1) * Rmax, y = (rnd() * 2 - 1) * Rmax, z = (rnd() * 2 - 1) * SLAB * Rmax; if (x * x + y * y > Rmax * Rmax) continue; const r = Math.hypot(x, y, z), rh = rho(r); if (rnd() * 1.3 > rh) continue; gal.push({ x, y, z, c: dens(Math.round((rh * 0.85 + 0.35) * 12) / 12), b: (0.3 + 0.5 * Math.min(1, rh)) * (0.6 + 0.4 * rnd()), sz: 0.6 + 0.9 * rnd() }); }
     st.gal = gal; st.rhoT = rho; st.Rmax = Rmax; st.mapKey = null;
   }
   function proj(x, y, z, phi, g) { // 绕切片法线转 phi，再斜视、透视
@@ -68,7 +68,10 @@
     x.drawImage(backdrop(w, h, 7), 0, 0, w, h);
     const ring = (r, z) => { x.beginPath(); for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2, [px, py] = proj(r * Math.cos(a), r * Math.sin(a), z || 0, 0, g); i ? x.lineTo(px, py) : x.moveTo(px, py); } x.closePath(); };
     x.save(); x.globalCompositeOperation = 'lighter';
-    for (let k = 48; k >= 1; k--) { const r = g.Rmax * k / 48, [cr, cg, cb] = dens(st.rhoT(r)), edge = Math.min(1, (48 - k) / 6 + 0.15); x.fillStyle = `rgba(${cr},${cg},${cb},${0.055 * edge})`; ring(r); x.fill(); }
+    const ringPath = (r) => { for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2, [px, py] = proj(r * Math.cos(a), r * Math.sin(a), 0, 0, g); i ? x.lineTo(px, py) : x.moveTo(px, py); } x.closePath(); };
+    for (let k = 48; k >= 1; k--) { // 每个环带只填自己那一圈（外圈 − 内圈），不再层层叠加把中心冲白；亮度随密度
+      const r = g.Rmax * k / 48, rho = st.rhoT(r - g.Rmax / 96), [cr, cg, cb] = dens(rho), edge = Math.min(1, (48 - k) / 14 + 0.08) ** 1.3, a = edge * (0.05 + 0.2 * Math.min(1, rho / 1.1) ** 1.6);
+      x.fillStyle = `rgba(${cr},${cg},${cb},${a})`; x.beginPath(); ringPath(r); if (k > 1) ringPath(g.Rmax * (k - 1) / 48); x.fill('evenodd'); }
     x.restore();
     x.lineWidth = 1; x.strokeStyle = 'rgba(150,175,255,0.22)'; ring(g.Rmax); x.stroke(); // 切片边
     // 空洞球：半透明、左上受光的球面

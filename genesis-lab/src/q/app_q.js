@@ -242,18 +242,47 @@
     }
     const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
     function glowStroke(ctx, color, width, path) { ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = color; ctx.globalAlpha *= 0.22; ctx.lineWidth = width * 4; path(); ctx.stroke(); ctx.globalAlpha /= 0.22; ctx.shadowColor = color; ctx.shadowBlur = 8; ctx.lineWidth = width; path(); ctx.stroke(); ctx.restore(); }
+    function stars(ctx, w, h) { // 固定种子的星空（缓存）：深空背景的细碎星点
+      const key = 's' + w + 'x' + h; let c = SPR.get(key);
+      if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+        for (let i = 0; i < w * h / 1400; i++) { const px = r() * w, py = r() * h, b = r(), sz = b > 0.97 ? 1.6 : (b > 0.85 ? 1.1 : 0.7); x.globalAlpha = 0.25 + 0.6 * r(); x.fillStyle = b > 0.9 ? '#ffe9c4' : (b > 0.6 ? '#dfe8ff' : '#aabbee'); x.beginPath(); x.arc(px, py, sz, 0, Math.PI * 2); x.fill(); if (b > 0.97) { x.globalAlpha = 0.5; x.drawImage(glowSprite('#dfe8ff', 1.4), px - 6, py - 6); } }
+        SPR.set(key, c); }
+      ctx.drawImage(c, 0, 0);
+    }
     // 粒子汤画布
     function soup(D, s, now) {
       const cv = $('c-soup'), { ctx, w, h } = fit(cv);
-      if (s.mode === 'thermal' && s.T > 0) { const c = heatRGB(s.T); backdrop(ctx, w, h, c.join(','), 1, now); } else backdrop(ctx, w, h, s.mode === 'inflation' ? '120,90,220' : null, 0.8, now);
+      if (s.mode === 'thermal' && s.T > 0) { const c = heatRGB(s.T), lum = (c[0] + c[1] + c[2]) / 765; backdrop(ctx, w, h, c.join(','), 1, now);
+        if (lum < 0.3) { ctx.save(); ctx.globalAlpha = Math.min(1, (0.3 - lum) * 4); stars(ctx, w, h); ctx.restore(); }
+        if (lum > 0.08) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647, tt = (now || 0) / 4000; // 翻滚的等离子体：几十团慢慢漂移的热光
+          for (let i = 0; i < 28; i++) { const bx = (r() * 1.2 - 0.1) * w + Math.sin(tt + i) * w * 0.04, by = (r() * 1.2 - 0.1) * h + Math.cos(tt * 0.8 + i * 1.7) * h * 0.05, br = (0.12 + 0.22 * r()) * Math.max(w, h), al = Math.min(0.22, lum * 0.2) * (0.3 + 0.7 * r());
+            const g = ctx.createRadialGradient(bx, by, 0, bx, by, br); g.addColorStop(0, `rgba(${c.join(',')},${al})`); g.addColorStop(1, `rgba(${c.join(',')},0)`); ctx.fillStyle = g; ctx.fillRect(bx - br, by - br, 2 * br, 2 * br); }
+          ctx.restore(); }
+      } else backdrop(ctx, w, h, s.mode === 'inflation' ? '120,90,220' : null, 0.8, now);
       const rnd = Math.random;
       if (s.mode !== 'thermal') {
-        if (s.mode === 'inflation') { // 视界圆 + 被拉长的量子涨落
-          const cx = w / 2, cy = h / 2, Rh = Math.min(w, h) * 0.3; { const g = ctx.createRadialGradient(cx, cy, Rh * 0.2, cx, cy, Rh * 1.15); g.addColorStop(0, 'rgba(242,193,78,0.10)'); g.addColorStop(0.85, 'rgba(242,193,78,0.04)'); g.addColorStop(1, 'rgba(242,193,78,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, Rh * 1.15, 0, Math.PI * 2); ctx.fill(); }
-          ctx.setLineDash([5, 5]); glowStroke(ctx, CSS('--gold'), 1.5, () => { ctx.beginPath(); ctx.arc(cx, cy, Rh, 0, Math.PI * 2); }); ctx.setLineDash([]);
-          ctx.fillStyle = CSS('--gold'); ctx.font = '11px Space Grotesk'; ctx.textAlign = 'center'; ctx.fillText('哈勃视界 1/H（不变）', cx, cy + Rh + 16);
-          const phase = (now / 1000) % 1; for (let k = 0; k < 4; k++) { const lam = Rh * 0.35 * Math.exp(((s.N + k * 1.3 + phase) % 5.2)); const amp = 9, y0 = cy - 66 + k * 44; const frozen = lam > 2 * Rh; glowStroke(ctx, frozen ? CSS('--coral') : CSS('--teal'), 1.6, () => { ctx.beginPath(); for (let x = 0; x <= w; x += 3) { const y = y0 + amp * Math.sin(2 * Math.PI * (x - cx) / lam + k); if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y); } }); ctx.fillStyle = frozen ? CSS('--coral') : CSS('--teal'); ctx.textAlign = 'right'; ctx.fillText(frozen ? '波长 > 视界：冻结成经典扰动' : '波长 < 视界：还是量子涨落', w - 10, y0 - 12); }
-          ctx.fillStyle = '#c3cbe4'; ctx.textAlign = 'left'; ctx.fillText('量子涨落 δφ = H/2π 的模式，每个哈勃时间被拉长 e 倍', 10, h - 10);
+        if (s.mode === 'inflation') { // 哈勃视界画成发光的立体泡泡；涨落模式是发光的波：视界内闪烁（量子），被拉出视界后冻成冰蓝色的经典扰动
+          stars(ctx, w, h);
+          const Rh = Math.min(w, h) * 0.3, cx = Math.min(w - Rh - 14, Math.max(w * 0.58, Rh + 170)), cy = h * 0.47;
+          { const halo = ctx.createRadialGradient(cx, cy, Rh * 0.9, cx, cy, Rh * 1.6); halo.addColorStop(0, 'rgba(242,193,78,0.16)'); halo.addColorStop(1, 'rgba(242,193,78,0)'); ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, Rh * 1.6, 0, Math.PI * 2); ctx.fill();
+            const body = ctx.createRadialGradient(cx - Rh * 0.3, cy - Rh * 0.35, Rh * 0.05, cx, cy, Rh); body.addColorStop(0, 'rgba(120,100,230,0.30)'); body.addColorStop(0.6, 'rgba(60,40,140,0.22)'); body.addColorStop(0.9, 'rgba(242,193,78,0.16)'); body.addColorStop(1, 'rgba(255,214,120,0.42)'); ctx.fillStyle = body; ctx.beginPath(); ctx.arc(cx, cy, Rh, 0, Math.PI * 2); ctx.fill();
+            ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, Rh, 0, Math.PI * 2); ctx.clip(); ctx.strokeStyle = 'rgba(255,222,150,0.09)'; ctx.lineWidth = 1; // 经纬线：给泡泡一点球面感
+            for (const f of [-0.6, -0.3, 0, 0.3, 0.6]) { ctx.beginPath(); ctx.ellipse(cx, cy + f * Rh, Rh * Math.sqrt(1 - f * f), Rh * 0.16 * Math.sqrt(1 - f * f), 0, 0, Math.PI * 2); ctx.stroke(); }
+            for (const f of [0.25, 0.6, 0.92]) { ctx.beginPath(); ctx.ellipse(cx, cy, Rh * f, Rh, 0, 0, Math.PI * 2); ctx.stroke(); } ctx.restore();
+            const hl = ctx.createRadialGradient(cx - Rh * 0.42, cy - Rh * 0.48, 0, cx - Rh * 0.42, cy - Rh * 0.48, Rh * 0.42); hl.addColorStop(0, 'rgba(255,255,255,0.38)'); hl.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = hl; ctx.beginPath(); ctx.arc(cx, cy, Rh, 0, Math.PI * 2); ctx.fill(); }
+          glowStroke(ctx, CSS('--gold'), 1.6, () => { ctx.beginPath(); ctx.arc(cx, cy, Rh, 0, Math.PI * 2); });
+          const phase = (now / 1000) % 1, ICE = '#bfe8ff';
+          for (let k = 0; k < 4; k++) { const lam = Rh * 0.35 * Math.exp(((s.N + k * 1.3 + phase) % 5.2)); const frozen = lam > 2 * Rh, y0 = cy + (k - 1.5) * Rh * 0.5, x1 = w - 8;
+            const amp = frozen ? Math.min(Rh * 0.13, 6 + lam / Rh * 2) : Rh * 0.07 * (0.8 + 0.2 * Math.sin(now / 90 + k * 2)), col = frozen ? ICE : CSS('--teal');
+            const path = () => { ctx.beginPath(); for (let x = 8; x <= x1; x += 3) { const y = y0 + amp * Math.sin(2 * Math.PI * (x - cx) / lam + k); if (x > 8) ctx.lineTo(x, y); else ctx.moveTo(x, y); } };
+            if (frozen) { ctx.save(); path(); ctx.lineTo(x1, y0); ctx.lineTo(8, y0); ctx.closePath(); const fg = ctx.createLinearGradient(0, y0 - amp, 0, y0 + amp); fg.addColorStop(0, 'rgba(191,232,255,0.22)'); fg.addColorStop(0.5, 'rgba(191,232,255,0.02)'); fg.addColorStop(1, 'rgba(191,232,255,0.22)'); ctx.fillStyle = fg; ctx.fill(); ctx.restore(); }
+            ctx.save(); ctx.globalAlpha = 0.45; glowStroke(ctx, col, 1.5, path); ctx.restore();
+            ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, Rh, 0, Math.PI * 2); ctx.clip(); glowStroke(ctx, col, 2, path); ctx.restore(); // 视界内更亮：像透过泡泡看
+            if (frozen) { for (let x = 8 + ((cx - 8) % (lam / 2) + lam / 2) % (lam / 2) + lam / 4; x <= x1; x += lam / 2) { const y = y0 + amp * Math.sin(2 * Math.PI * (x - cx) / lam + k); blit(ctx, glowSprite(ICE, 2.2), x, y); ctx.strokeStyle = 'rgba(220,244,255,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); for (let j = 0; j < 3; j++) { const a = j * Math.PI / 3; ctx.moveTo(x - 4 * Math.cos(a), y - 4 * Math.sin(a)); ctx.lineTo(x + 4 * Math.cos(a), y + 4 * Math.sin(a)); } ctx.stroke(); } }
+            else { for (let j = 0; j < 3; j++) { const x = 8 + ((now / 7 + j * 290 + k * 97) % (x1 - 8)); blit(ctx, glowSprite(col, 1.8), x, y0 + amp * Math.sin(2 * Math.PI * (x - cx) / lam + k)); } }
+            label(ctx, frozen ? '冻结：波长 > 视界' : '量子涨落：波长 < 视界', 12, y0 - Rh * 0.13 - 6, 'left', col); }
+          label(ctx, '哈勃视界 1/H（不变）', cx, Math.min(h - 30, cy + Rh + 20), 'center', CSS('--gold'));
+          label(ctx, '量子涨落 δφ = H/2π 的模式，每个哈勃时间被拉长 e 倍', 12, h - 10, 'left');
         } else { ctx.fillStyle = '#aab4d4'; ctx.font = '14px Space Grotesk'; ctx.textAlign = 'center'; ctx.fillText(s.mode === 'planck' ? '普朗克时期：没有可信的图像' : (s.mode === 'pre' ? '暴胀之前：未知' : (s.mode === 'prebounce' ? '反弹之前：收缩中的前宇宙' : (s.mode === 'coldbounce' ? '反弹太冷：没有粒子汤' : '没有辐射'))), w / 2, h / 2); }
         return;
       }
@@ -337,7 +366,7 @@
     }
     // 声波面板：一个原初涨落 → 光子-重子流体里的声波壳 → 退耦时冻结成声学视界
     function wave(D, s, now) {
-      const cv = $('c-wave'); if (!cv) return; const { ctx, w, h } = fit(cv); backdrop(ctx, w, h, null, 0, now);
+      const cv = $('c-wave'); if (!cv) return; const { ctx, w, h } = fit(cv); backdrop(ctx, w, h, null, 0, now); stars(ctx, w, h);
       const rc = D.rc, msg = (m, sub) => { ctx.fillStyle = '#aab4d4'; ctx.font = '13px Space Grotesk'; ctx.textAlign = 'center'; ctx.fillText(m, w / 2, h / 2 - (sub ? 8 : 0)); if (sub) { ctx.font = '11px Space Grotesk'; ctx.fillStyle = CSS('--dim'); ctx.fillText(sub, w / 2, h / 2 + 12); } $('wave-cards').innerHTML = ''; $('ev-wave').textContent = ''; ET.lastWave = null; ET.lastWaveStory = null; };
       if (D.noRad || D.coldBounce || !rc || !rc.rsTab || rc.transparentEarly || rc.pairPlasma) return msg(D.noRad ? '没有辐射，也就没有光子-重子流体' : (D.coldBounce ? '反弹太冷：没有等离子体' : '退耦太早：光子-重子流体没形成过'));
       if (s.mode !== 'thermal') return msg(s.mode === 'inflation' ? '暴胀期：涨落还在被拉出视界' : '还没有热的等离子体', '再加热之后，这里会把一个原初涨落放大：看光子-重子流体怎么跑出一个球壳，一直长到 r_s');
@@ -386,7 +415,7 @@
       const story = dec ? '退耦后光子自由飞行，带着壳的印记成为 CMB 的声学峰；重子壳留在原地，后来和中心的暗物质互相吸引——今天星系的两点关联函数在 $r_s$ 处有一个小峰（重子声学振荡）。' : '一个原初涨落：暗物质留在中心，光子-重子流体被辐射压推成一个球壳向外跑，声速 $c_s = c/\\sqrt{3(1+R)}$——重子越多（$R$ 越大）跑得越慢。壳走过的共动距离就是 $r_s$。';
       if (story !== ET.lastWaveStory) { $('ev-wave').innerHTML = story; ET.lastWaveStory = story; if (G.tex) G.tex($('ev-wave')); }
     }
-    function label(ctx, text, x, y, align) { ctx.font = '11px Space Grotesk'; const tw = ctx.measureText(text).width, bx = align === 'right' ? x - tw - 6 : x - 4; ctx.fillStyle = 'rgba(5,7,15,0.72)'; ctx.strokeStyle = 'rgba(152,164,199,0.25)'; ctx.lineWidth = 1; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, y - 12, tw + 10, 16, 5); else ctx.rect(bx, y - 12, tw + 10, 16); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#dfe6f8'; ctx.textAlign = align; ctx.fillText(text, x, y); }
+    function label(ctx, text, x, y, align, color) { ctx.font = '11px Space Grotesk'; const tw = ctx.measureText(text).width, bx = align === 'right' ? x - tw - 6 : (align === 'center' ? x - tw / 2 - 5 : x - 4); ctx.fillStyle = 'rgba(5,7,15,0.72)'; ctx.strokeStyle = 'rgba(152,164,199,0.25)'; ctx.lineWidth = 1; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, y - 12, tw + 10, 16, 5); else ctx.rect(bx, y - 12, tw + 10, 16); ctx.fill(); ctx.stroke(); ctx.fillStyle = color || '#dfe6f8'; ctx.textAlign = align; ctx.fillText(text, x, y); }
     function render(now) {
       const D = prepare(); const t = Math.pow(10, ET.logt); const s = stateAt(D, t);
       $('ev-t').textContent = 't = ' + (ET.logt < -3 ? t.toExponential(2) + ' s' : unitTime(t)); $('es-t').value = ET.logt;

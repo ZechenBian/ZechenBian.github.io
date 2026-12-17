@@ -89,23 +89,28 @@
     const drawTip = (t) => { const hit = c.wall === t.k; glowStroke(ctx, () => { ctx.beginPath(); ctx.moveTo(t.q0[0], t.q0[1]); ctx.lineTo(t.q1[0], t.q1[1]); }, COL[t.k], hit ? 2.6 : 1.7, hit ? 1.6 + flash : 1); glowDot(ctx, t.q1[0], t.q1[1], hit ? 3.4 : 2.4, RGB[t.k], 0.8); };
     for (const t of tips) if (t.z > 0) drawTip(t);
     // 椭球：四边形网格，按深度从远到近画，Lambert 漫反射 + Blinn 高光 + 边缘光
-    const NT = 18, NP = 32, V = [];
+    const NT = 30, NP = 56, V = [];
     for (let i = 0; i <= NT; i++) { const th = i / NT * Math.PI, st_ = Math.sin(th), ct = Math.cos(th); for (let j = 0; j <= NP; j++) { const ph = j / NP * Math.PI * 2, bx = st_ * Math.cos(ph), by = st_ * Math.sin(ph); const nb = [bx / L[0], by / L[1], ct / L[2]], nl = Math.hypot(...nb) || 1; for (let q = 0; q < 3; q++) nb[q] /= nl; V.push({ p: proj(L[0] * bx, L[1] * by, L[2] * ct), n: rot(nb[0], nb[1], nb[2]), nb }); } }
     const Q = [];
     for (let i = 0; i < NT; i++) for (let j = 0; j < NP; j++) { const a = V[i * (NP + 1) + j], b = V[i * (NP + 1) + j + 1], d = V[(i + 1) * (NP + 1) + j], e = V[(i + 1) * (NP + 1) + j + 1]; const n = [0, 1, 2].map((q) => a.n[q] + b.n[q] + d.n[q] + e.n[q]), nl = Math.hypot(...n) || 1; for (let q = 0; q < 3; q++) n[q] /= nl; if (n[2] > 0.2) continue; Q.push({ a, b, d, e, n, i, j, z: a.p[2] + b.p[2] + d.p[2] + e.p[2] }); }
     Q.sort((u, v) => v.z - u.z);
-    const RIM = c.wall >= 0 ? RGB[c.wall] : [130, 175, 255];
+    const RIM = c.wall >= 0 ? RGB[c.wall] : [130, 175, 255], PEARL = [228, 222, 245], AMB = [26, 36, 78];
     ctx.lineWidth = 0.8; ctx.lineJoin = 'round';
     for (const f of Q) {
       const n = f.n, nb = f.a.nb, wts = [nb[0] * nb[0], nb[1] * nb[1], nb[2] * nb[2]];
-      const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]), spec = Math.pow(Math.max(0, n[0] * HALF[0] + n[1] * HALF[1] + n[2] * HALF[2]), 36), rim = Math.pow(Math.max(0, 1 - Math.abs(n[2])), 3) * (0.55 + 0.4 * flash);
-      const col = [0, 1, 2].map((q) => { const base = 0.5 * GOLD[q] + 0.5 * (wts[0] * RGB[0][q] + wts[1] * RGB[1][q] + wts[2] * RGB[2][q]); return Math.min(255, Math.round(base * (0.1 + 0.88 * diff) + 255 * 0.75 * spec + RIM[q] * rim)); });
+      const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]), hd = Math.max(0, n[0] * HALF[0] + n[1] * HALF[1] + n[2] * HALF[2]), spec = Math.pow(hd, 60), spec2 = Math.pow(hd, 8), rim = Math.pow(Math.max(0, 1 - Math.abs(n[2])), 3) * (0.55 + 0.4 * flash);
+      const sky = Math.max(0, -n[1]) * 0.5 + 0.5, col = [0, 1, 2].map((q) => { const base = 0.5 * PEARL[q] + 0.5 * (wts[0] * RGB[0][q] + wts[1] * RGB[1][q] + wts[2] * RGB[2][q]); return Math.min(255, Math.round(base * (0.06 + 0.86 * Math.pow(diff, 0.9)) + AMB[q] * sky * (1 - diff) + 255 * 0.08 * spec + 255 * 0.16 * spec2 + RIM[q] * rim)); }); // 珍珠色底 + 轴向色调；冷色环境光补暗面；宽窄两层高光
       const fs = `rgb(${col[0]},${col[1]},${col[2]})`; ctx.fillStyle = fs; ctx.strokeStyle = fs;
       ctx.beginPath(); ctx.moveTo(f.a.p[0], f.a.p[1]); ctx.lineTo(f.b.p[0], f.b.p[1]); ctx.lineTo(f.e.p[0], f.e.p[1]); ctx.lineTo(f.d.p[0], f.d.p[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
+    { // 平滑的镜面高光：在最朝向半角方向的那块面上叠一团径向光，裁在椭球轮廓里，不再显出小方块
+      let best = null, bh = -1; for (const f of Q) { const hd = f.n[0] * HALF[0] + f.n[1] * HALF[1] + f.n[2] * HALF[2]; if (hd > bh) { bh = hd; best = f; } }
+      if (best) { const hx = (best.a.p[0] + best.e.p[0]) / 2, hy = (best.a.p[1] + best.e.p[1]) / 2, hr = Math.max(10, Math.min(...L) * R * 0.55);
+        ctx.save(); ctx.beginPath(); for (const f of Q) { ctx.moveTo(f.a.p[0], f.a.p[1]); ctx.lineTo(f.b.p[0], f.b.p[1]); ctx.lineTo(f.e.p[0], f.e.p[1]); ctx.lineTo(f.d.p[0], f.d.p[1]); ctx.closePath(); } ctx.clip('nonzero');
+        ctx.globalCompositeOperation = 'lighter'; const sg = ctx.createRadialGradient(hx, hy, 0, hx, hy, hr); sg.addColorStop(0, 'rgba(255,255,255,0.55)'); sg.addColorStop(0.25, 'rgba(255,248,240,0.22)'); sg.addColorStop(1, 'rgba(255,240,230,0)'); ctx.fillStyle = sg; ctx.fillRect(hx - hr, hy - hr, 2 * hr, 2 * hr); ctx.restore(); } }
     // 淡淡的经纬线，帮眼睛读出形状
-    ctx.strokeStyle = 'rgba(255,236,190,0.13)'; ctx.lineWidth = 0.7; ctx.beginPath();
-    for (const f of Q) { if (f.i % 3 === 0) { ctx.moveTo(f.a.p[0], f.a.p[1]); ctx.lineTo(f.b.p[0], f.b.p[1]); } if (f.j % 4 === 0) { ctx.moveTo(f.a.p[0], f.a.p[1]); ctx.lineTo(f.d.p[0], f.d.p[1]); } }
+    ctx.strokeStyle = 'rgba(255,240,220,0.09)'; ctx.lineWidth = 0.6; ctx.beginPath();
+    for (const f of Q) { if (f.i % 5 === 0) { ctx.moveTo(f.a.p[0], f.a.p[1]); ctx.lineTo(f.b.p[0], f.b.p[1]); } if (f.j % 7 === 0) { ctx.moveTo(f.a.p[0], f.a.p[1]); ctx.lineTo(f.d.p[0], f.d.p[1]); } }
     ctx.stroke();
     for (const t of tips) if (t.z <= 0) drawTip(t);
     ctx.font = '600 13px Space Grotesk, sans-serif'; ctx.textAlign = 'center';
@@ -154,6 +159,10 @@
     label(ctx, '圆上 = Kasner 时代；圆内 = 反弹中', cx, h - 6, 'rgba(214,222,245,0.85)');
     // 轨迹：按时代上色（靠奇点一端）
     const R = st.R, ep = st.end === 'crunch' ? R.epochsCrunch : R.epochs, end = st.end; const COLS = [CSS('--coral'), CSS('--teal'), CSS('--violet'), CSS('--gold'), '#ff9f6f', '#8fd65a', '#6fb5ff', '#ffd1dc'];
+    for (let k = 0; k + 1 < ep.length; k++) { // 反弹：两个时代之间的轨迹穿过圆内（引擎算出的指数，按原样画）
+      const a = ep[k], b = ep[k + 1], lo = Math.min(a.iEnd, b.iEnd), hi = Math.max(a.iStart, b.iStart); if (!(hi > lo)) continue; const stp = Math.max(1, Math.floor((hi - lo) / 160));
+      glowStroke(ctx, () => { ctx.beginPath(); let pen = false; for (let i = lo; i <= hi; i += stp) { const p = MIXMASTER.exponents(R, i, end); if (!p || !p.every(isFinite)) { pen = false; continue; } if (!pen) { ctx.moveTo(X(p), Y(p)); pen = true; } else ctx.lineTo(X(p), Y(p)); } }, 'rgba(225,232,255,0.32)', 1, 0.6);
+    }
     ep.forEach((e, k) => { const col = COLS[k % COLS.length]; glowStroke(ctx, () => { ctx.beginPath(); let pen = false; for (let i = e.iStart; i <= e.iEnd; i += 3) { const p = MIXMASTER.exponents(R, i, end); if (!p) continue; if (!pen) { ctx.moveTo(X(p), Y(p)); pen = true; } else ctx.lineTo(X(p), Y(p)); } }, col, 1.8, 0.9); });
     ep.forEach((e, k) => { const pm = e.p; glowDot(ctx, X(pm), Y(pm), 3.6, rgbOf(COLS[k % COLS.length]), 0.75); ctx.font = '10px JetBrains Mono, monospace'; label(ctx, String(k + 1), X(pm) + 8, Y(pm) - 6, '#f4f6ff'); });
     // 当前点（速度指数）
