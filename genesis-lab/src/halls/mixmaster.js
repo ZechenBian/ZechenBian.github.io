@@ -51,7 +51,9 @@
   }
   // ---- 渲染外观：深空背景（按尺寸缓存）、辉光线、颜色解析。只管怎么画，数值全部照旧 ----
   const BG = {};
+  const FXS = { shape: { seed: 31, palette: 'violet', intensity: 0.7, dim: 0.3, stars: 1, vignette: 0.75 }, log: { seed: 32, palette: 'indigo', intensity: 0.5, dim: 0.4, stars: 0.7 }, kasner: { seed: 33, palette: 'teal', intensity: 0.8, dim: 0.2, stars: 0.9 } };
   function space(ctx, w, h, key) {
+    if (G.FX && G.FX.deepSpace) { G.FX.deepSpace(ctx, w, h, FXS[key] || FXS.log); return; } // 共享的深空底（按尺寸缓存）
     const id = key + ':' + w + 'x' + h; let b = BG[id];
     if (!b) {
       const D = Math.min(2, window.devicePixelRatio || 1); b = document.createElement('canvas'); b.width = Math.max(1, Math.round(w * D)); b.height = Math.max(1, Math.round(h * D)); const g = b.getContext('2d'); g.scale(D, D);
@@ -72,17 +74,20 @@
     ctx.restore(); ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; path(); ctx.stroke(); ctx.restore();
   }
   function glowDot(ctx, x, y, r, rgb, a) { const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(0.3, `rgba(${rgb},${a * 0.35})`); g.addColorStop(1, `rgba(${rgb},0)`); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 4, 0, Math.PI * 2); ctx.fill(); ctx.restore(); ctx.fillStyle = `rgb(${rgb})`; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.4, 0, Math.PI * 2); ctx.fill(); }
-  function label(ctx, text, x, y, color) { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 4; ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.restore(); }
+  function label(ctx, text, x, y, color) { ctx.save(); ctx.lineWidth = 3.5; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(4,4,14,0.85)'; ctx.strokeText(text, x, y); ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 4; ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.restore(); }
   const LIGHT = (() => { const v = [-0.45, -0.62, -0.64], n = Math.hypot(...v); return v.map((x) => x / n); })(), HALF = (() => { const v = [LIGHT[0], LIGHT[1], LIGHT[2] - 1], n = Math.hypot(...v); return v.map((x) => x / n); })();
   function drawShape() {
     const cv = $('c-mix-shape'), { ctx, w, h } = fit(cv), c = cur(), y = c.y; space(ctx, w, h, 'shape');
     const sh = [0, 1, 2].map((k) => y[k] - c.lnV / 3), L = sh.map((s) => Math.exp(1.3 * Math.sign(s) * Math.log(1 + Math.abs(s)) / Math.log(301))); // 对数压缩的形状：轴长指数差 300 也只画成 1 : 13
-    const R = Math.min(Math.min(w, h) * 0.3, Math.min(w, h) * 0.4 / Math.max(...L)), cy = Math.cos(st.yaw), sy = Math.sin(st.yaw), cp = Math.cos(st.pitch), sp = Math.sin(st.pitch);
+    const R = Math.min(Math.min(w, h) * 0.25, Math.min(w, h) * 0.36 / Math.max(...L)), cy = Math.cos(st.yaw), sy = Math.sin(st.yaw), cp = Math.cos(st.pitch), sp = Math.sin(st.pitch);
     const rot = (x, y3, z) => { const x1 = x * cy - y3 * sy, y1 = x * sy + y3 * cy; return [x1, y1 * cp - z * sp, y1 * sp + z * cp]; }; // 屏幕 x 向右、y 向下，深度 z 向里
     const proj = (x, y3, z) => { const r = rot(x, y3, z); return [w / 2 + r[0] * R, h / 2 + r[1] * R, r[2]]; };
     const COL = [CSS('--coral'), CSS('--teal'), CSS('--violet')], RGB = COL.map(rgbOf), GOLD = rgbOf(CSS('--gold') || '#f2c14e'), names = ['a', 'b', 'c'];
     const flash = c.wall >= 0 ? 0.5 + 0.5 * Math.sin(performance.now() / 90) : 0, hc = c.wall >= 0 ? RGB[c.wall] : GOLD;
-    // 背后的光晕
+    // 背后的光晕：一团自己发光的宇宙——三根轴的颜色各自向外辐射，随形状拉伸
+    { const Lm0 = Math.max(...L) * R; ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 3; k++) { const v = [0, 0, 0]; v[k] = L[k] * 1.1; const q = proj(...v), q2 = proj(...v.map((x) => -x)); for (const qq of [q, q2]) { const rg = ctx.createRadialGradient(qq[0], qq[1], 0, qq[0], qq[1], Lm0 * 1.1); rg.addColorStop(0, `rgba(${RGB[k]},${(0.22 + 0.15 * (c.wall === k ? flash : 0)).toFixed(3)})`); rg.addColorStop(1, `rgba(${RGB[k]},0)`); ctx.fillStyle = rg; ctx.fillRect(0, 0, w, h); } }
+      const core = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Lm0 * 2.6); core.addColorStop(0, 'rgba(255,236,250,0.10)'); core.addColorStop(0.4, 'rgba(150,120,255,0.06)'); core.addColorStop(1, 'rgba(60,40,140,0)'); ctx.fillStyle = core; ctx.fillRect(0, 0, w, h); ctx.restore(); }
     const Lm = Math.max(...L) * R, halo = ctx.createRadialGradient(w / 2, h / 2, Lm * 0.2, w / 2, h / 2, Lm * 1.7); halo.addColorStop(0, `rgba(${hc},${(0.16 + 0.14 * flash).toFixed(3)})`); halo.addColorStop(1, `rgba(${hc},0)`); ctx.fillStyle = halo; ctx.fillRect(0, 0, w, h);
     // 三根轴：露在椭球外面的两段，后面的先画、前面的后画
     const tips = []; for (let k = 0; k < 3; k++) for (const s of [1, -1]) { const v0 = [0, 0, 0], v1 = [0, 0, 0]; v0[k] = s * L[k]; v1[k] = s * (L[k] * 1.15 + 0.22); const q0 = proj(...v0), q1 = proj(...v1); tips.push({ k, s, q0, q1, z: q1[2] }); }
@@ -94,12 +99,12 @@
     const Q = [];
     for (let i = 0; i < NT; i++) for (let j = 0; j < NP; j++) { const a = V[i * (NP + 1) + j], b = V[i * (NP + 1) + j + 1], d = V[(i + 1) * (NP + 1) + j], e = V[(i + 1) * (NP + 1) + j + 1]; const n = [0, 1, 2].map((q) => a.n[q] + b.n[q] + d.n[q] + e.n[q]), nl = Math.hypot(...n) || 1; for (let q = 0; q < 3; q++) n[q] /= nl; if (n[2] > 0.2) continue; Q.push({ a, b, d, e, n, i, j, z: a.p[2] + b.p[2] + d.p[2] + e.p[2] }); }
     Q.sort((u, v) => v.z - u.z);
-    const RIM = c.wall >= 0 ? RGB[c.wall] : [130, 175, 255], PEARL = [228, 222, 245], AMB = [26, 36, 78];
+    const RIM = c.wall >= 0 ? RGB[c.wall] : [150, 170, 255], PEARL = [236, 226, 250], AMB = [60, 40, 120];
     ctx.lineWidth = 0.8; ctx.lineJoin = 'round';
     for (const f of Q) {
       const n = f.n, nb = f.a.nb, wts = [nb[0] * nb[0], nb[1] * nb[1], nb[2] * nb[2]];
-      const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]), hd = Math.max(0, n[0] * HALF[0] + n[1] * HALF[1] + n[2] * HALF[2]), spec = Math.pow(hd, 60), spec2 = Math.pow(hd, 8), rim = Math.pow(Math.max(0, 1 - Math.abs(n[2])), 3) * (0.55 + 0.4 * flash);
-      const sky = Math.max(0, -n[1]) * 0.5 + 0.5, col = [0, 1, 2].map((q) => { const base = 0.5 * PEARL[q] + 0.5 * (wts[0] * RGB[0][q] + wts[1] * RGB[1][q] + wts[2] * RGB[2][q]); return Math.min(255, Math.round(base * (0.06 + 0.86 * Math.pow(diff, 0.9)) + AMB[q] * sky * (1 - diff) + 255 * 0.08 * spec + 255 * 0.16 * spec2 + RIM[q] * rim)); }); // 珍珠色底 + 轴向色调；冷色环境光补暗面；宽窄两层高光
+      const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]), hd = Math.max(0, n[0] * HALF[0] + n[1] * HALF[1] + n[2] * HALF[2]), spec = Math.pow(hd, 60), spec2 = Math.pow(hd, 8), rim = Math.pow(Math.max(0, 1 - Math.abs(n[2])), 2.2) * (0.85 + 0.5 * flash);
+      const sky = Math.max(0, -n[1]) * 0.5 + 0.5, col = [0, 1, 2].map((q) => { const base = 0.5 * PEARL[q] + 0.5 * (wts[0] * RGB[0][q] + wts[1] * RGB[1][q] + wts[2] * RGB[2][q]); return Math.min(255, Math.round(base * (0.05 + 0.7 * Math.pow(diff, 1.1)) + AMB[q] * sky * (1 - diff) + 255 * 0.08 * spec + 255 * 0.16 * spec2 + RIM[q] * rim)); }); // 珍珠色底 + 轴向色调；冷色环境光补暗面；宽窄两层高光
       const fs = `rgb(${col[0]},${col[1]},${col[2]})`; ctx.fillStyle = fs; ctx.strokeStyle = fs;
       ctx.beginPath(); ctx.moveTo(f.a.p[0], f.a.p[1]); ctx.lineTo(f.b.p[0], f.b.p[1]); ctx.lineTo(f.e.p[0], f.e.p[1]); ctx.lineTo(f.d.p[0], f.d.p[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
     }

@@ -42,6 +42,7 @@
   //   FX.bloom(ctx, img, x, y, w, h, k)  旧接口：把一张已有的图的亮处向外晕开。
   //   FX.glowStroke(ctx, color, width, blur)  把当前路径画成多层叠加的发光线。FX.glowLine 同名别名。
   //   FX.blob、FX.sprite、FX.vignette、FX.rgb 照旧。
+  //   FX.layer(w, h, o)        把 deepSpace 画进一张缓存的画布并返回，可以用 'lighter' 叠到图表上。
   const FX = (function () {
     const bgCache = new Map(), spCache = new Map(), galCache = new Map(), starCache = new Map();
     const hexRgb = (c) => { if (Array.isArray(c)) return c; const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(String(c).trim()); if (m) return [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)]; const r = /rgba?\(([^)]+)\)/.exec(c); return r ? r[1].split(',').slice(0, 3).map(Number) : [255, 255, 255]; };
@@ -191,7 +192,9 @@
       }
       blurAdd(ctx, img, x, y, w, h, k == null ? 0.45 : k); // 旧接口：亮处向外晕开
     }
-    return { deepSpace, space, galaxy, star, vignette, sprite, blob, sphere, glowStroke, glowLine: glowStroke, bloom, rgb: hexRgb };
+    const layerCache = new Map(); // deepSpace 画进一张缓存的透明层，方便用 'lighter' 叠到图上
+    function layer(w, h, o) { const key = JSON.stringify([w, h, o]); let c = layerCache.get(key); if (c) return c; if (layerCache.size > 12) layerCache.clear(); c = mkCanvas(w * DPR, h * DPR); const x = c.getContext('2d'); x.setTransform(DPR, 0, 0, DPR, 0, 0); deepSpace(x, w, h, o); layerCache.set(key, c); return c; }
+    return { layer, deepSpace, space, galaxy, star, vignette, sprite, blob, sphere, glowStroke, glowLine: glowStroke, bloom, rgb: hexRgb };
   })();
   // ---------- 通用图表 ----------
   function chart(cv, o) {
@@ -201,7 +204,7 @@
     const fx = (x) => xl ? Math.log10(x) : x, fy = (y) => yl ? Math.log10(y) : y;
     let xmin = o.xmin, xmax = o.xmax, ymin = o.ymin, ymax = o.ymax;
     const X = (x) => padL + (fx(x) - fx(xmin)) / (fx(xmax) - fx(xmin)) * pw, Y = (y) => padT + ph - (fy(y) - fy(ymin)) / (fy(ymax) - fy(ymin)) * ph;
-    FX.deepSpace(ctx, w, h, { seed: 3, palette: 'indigo', intensity: 0.6, dim: 0.38, stars: 0.75 });
+    FX.deepSpace(ctx, w, h, { seed: 3, palette: 'indigo', intensity: 0.8, dim: 0.26, stars: 0.85, vignette: 0.6 });
     { const g = ctx.createLinearGradient(0, padT, 0, padT + ph); g.addColorStop(0, 'rgba(26,38,84,0.35)'); g.addColorStop(1, 'rgba(8,12,28,0.15)'); ctx.fillStyle = g; ctx.fillRect(padL, padT, pw, ph); ctx.strokeStyle = 'rgba(110,135,210,0.28)'; ctx.lineWidth = 1; ctx.strokeRect(padL + 0.5, padT + 0.5, pw - 1, ph - 1); }
     ctx.font = '11px JetBrains Mono, monospace'; ctx.fillStyle = '#a3add0'; ctx.strokeStyle = 'rgba(90,115,190,0.2)'; ctx.lineWidth = 1;
     // 刻度
@@ -542,8 +545,8 @@
         if (!st.img) { st.img = document.createElement('canvas'); st.img.width = NX; st.img.height = NY; }
         const ic = st.img.getContext('2d'), im = ic.createImageData(NX, NY), d = im.data;
         for (let j = 0; j < NY; j++) { const row = NY - 1 - j; for (let i = 0; i < NX; i++) { let c = null; if (st.have[j]) c = st.fine.subarray((j * NX + i) * 5, (j * NX + i) * 5 + 5); else if (st.coarseDone) { const ci = Math.floor(i * CX / NX), cj = Math.floor(j * CY / NY); c = st.coarse.subarray((cj * CX + ci) * 5, (cj * CX + ci) * 5 + 5); } const rgb = color(c, H0), o = (row * NX + i) * 4; d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = 255; } }
-        ic.putImageData(im, 0, 0); FX.space(ctx, w, h, { seed: 21, dim: 0.35 }); ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.9; ctx.drawImage(st.img, padL, padT, pw, ph); ctx.restore();
-        FX.bloom(ctx, st.img, padL, padT, pw, ph, 0.25);
+        ic.putImageData(im, 0, 0); FX.deepSpace(ctx, w, h, { seed: 21, palette: 'indigo', intensity: 1.1, dim: 0.05 }); ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.5; ctx.drawImage(st.img, padL, padT, pw, ph); ctx.beginPath(); ctx.rect(padL, padT, pw, ph); ctx.clip(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.75; ctx.drawImage(FX.layer(w, h, { seed: 21, palette: 'indigo', intensity: 1.1, vignette: 0 }), 0, 0, w, h); ctx.restore(); // 半透明的命运图，星云和星光从里面透出来
+        FX.bloom(ctx, st.img, padL, padT, pw, ph, 0.4);
         { const lg = ctx.createLinearGradient(padL, padT, padL + pw, padT + ph); lg.addColorStop(0, 'rgba(255,255,255,0.10)'); lg.addColorStop(0.5, 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(0,0,10,0.35)'); ctx.fillStyle = lg; ctx.fillRect(padL, padT, pw, ph);
           const vg = ctx.createRadialGradient(padL + pw * 0.55, padT + ph * 0.45, Math.min(pw, ph) * 0.25, padL + pw * 0.55, padT + ph * 0.45, Math.hypot(pw, ph) * 0.62); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,8,0.45)'); ctx.fillStyle = vg; ctx.fillRect(padL, padT, pw, ph);
           ctx.strokeStyle = 'rgba(160,180,255,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(padL + 0.5, padT + 0.5, pw - 1, ph - 1); }
@@ -597,7 +600,7 @@
       if (!galaxies) galaxies = makeGalaxies();
       const cv = $('c-movie'), { ctx, w, h } = fit(cv), f = frames[frame]; if (!f) return;
       const a = f.a, g = GYR(), T = R.T0 / a;
-      FX.deepSpace(ctx, w, h, { seed: 5, palette: 'indigo', intensity: 1, dim: 0.08 });
+      FX.deepSpace(ctx, w, h, { seed: 5, palette: 'indigo', intensity: 1.15, dim: 0.02, vignette: 0.7, t: frame * 0.5 });
       if (NB.on) { const ok = NB.draw(ctx, w, h, f, frame); $('v-frame').textContent = `帧 ${frame + 1}/${frames.length}`; $('s-frame').value = frame; if (!ok && !playing && !NB.st.loop) { NB.st.loop = true; requestAnimationFrame(() => { NB.st.loop = false; if (NB.on && !playing) drawMovie(); }); } return ok; }
       // 背景辐射：复合之前是不透明的火球
       const glow = clamp((T - 1500) / 3000, 0, 1);
@@ -607,25 +610,39 @@
       const scale = Math.min(w, h) * 1.15, cam = 3.2, formed = R.growth && isFinite(R.growth.aFirst) && a >= R.growth.aFirst;
       const proj = (x, y, z) => { const zz = cam - z * a * 0.9; if (zz <= 0.15) return null; const k = scale / zz; return [w / 2 + x * a * k, h / 2 + y * a * k, zz, k]; };
       const fog = (d) => clamp((3.5 - d) / 3, 0.15, 1); // 越远越暗
-      // 共动网格：立方体底面上每 0.5（今天 0.5 Gpc）一条线，随 a 一起被拉开
-      ctx.lineWidth = 1;
-      for (let i = -4; i <= 4; i++) { const u = i / 4; for (const dir of [0, 1]) { ctx.beginPath(); let pen = false;
-        for (let j = -8; j <= 8; j++) { const v = j / 8, q = dir ? proj(u, 1, v) : proj(v, 1, u); if (!q) { pen = false; continue; } if (!pen) { ctx.moveTo(q[0], q[1]); pen = true; } else ctx.lineTo(q[0], q[1]); }
-        ctx.strokeStyle = `rgba(95,224,207,${i % 2 ? 0.07 : 0.14})`; ctx.stroke(); } }
-      // 共动立方体的框：边长今天 2 Gpc，随 a 伸缩
-      ctx.beginPath();
-      const C = [-1, 1]; for (const x of C) for (const y of C) for (const z of C) { for (const [dx, dy, dz] of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) { if (x + dx * 2 > 1 || y + dy * 2 > 1 || z + dz * 2 > 1) continue; const p0 = proj(x, y, z), p1 = proj(x + dx * 2, y + dy * 2, z + dz * 2); if (!p0 || !p1) continue; ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); } }
-      FX.glowStroke(ctx, 'rgba(140,165,235,0.55)', 1, 6);
-      const pts = galaxies.map((p) => { const q = proj(p.x, p.y, p.z); if (!q) return null; return { X: q[0], Y: q[1], d: q[2], s: p.s * q[3] * 0.012, g: p }; }).filter(Boolean).sort((p, q) => q.d - p.d);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      for (const p of pts) {
-        if (p.X < -40 || p.X > w + 40 || p.Y < -40 || p.Y > h + 40) continue;
-        const r = clamp(p.s * (formed ? 1 : 0.6), 0.5, 9), f2 = fog(p.d);
-        if (formed) { const R = r * (3 + 1.5 * p.g.dens), al = clamp(0.3 + 0.7 * f2, 0.25, 1), G = p.g; if (G.ang == null) { const hr = mulberry32(Math.floor((G.x + 2) * 1e6) ^ Math.floor((G.z + 2) * 1e5)); G.ang = hr() * 6.283; G.tilt = 0.22 + 0.78 * hr(); G.seed = Math.floor(hr() * 1e4); } // 朝向和倾角只是画面
-          FX.blob(ctx, p.X, p.Y, R, G.rgb, al * 0.35); FX.galaxy(ctx, p.X, p.Y, R * 0.62, { type: G.dens > 0.62 ? 'elliptical' : 'spiral', seed: G.seed, color: G.rgb, angle: G.ang, tilt: G.dens > 0.62 ? 0.55 + 0.45 * G.tilt : G.tilt, alpha: al, additive: true }); } // 密的地方是椭圆星系，稀的地方是旋涡星系
-        else FX.blob(ctx, p.X, p.Y, r * 4.5, [120, 135, 190], clamp(0.12 + 0.3 * f2, 0.1, 0.42)); // 还没长成星系：淡淡的气体团
-      }
+      // 纵深感：视线尽头的一团淡光（越远越聚向灭点），叠在深空上
+      { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const vg = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.min(w, h) * 0.55); vg.addColorStop(0, 'rgba(120,130,230,0.16)'); vg.addColorStop(0.4, 'rgba(80,70,190,0.07)'); vg.addColorStop(1, 'rgba(40,40,120,0)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h); ctx.restore(); }
+      const depthA = (d) => clamp(1.25 - d / 3.6, 0.08, 1); // 线条随深度变淡
+      // 共动网格：立方体底面上每 0.5（今天 0.5 Gpc）一条线，随 a 一起被拉开；每段按深度变淡
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = 1;
+      for (let i = -4; i <= 4; i++) { const u = i / 4; for (const dir of [0, 1]) { let prev = null;
+        for (let j = -8; j <= 8; j++) { const v = j / 8, q = dir ? proj(u, 1, v) : proj(v, 1, u); if (!q) { prev = null; continue; } if (prev) { ctx.strokeStyle = `rgba(95,224,207,${(i % 2 ? 0.06 : 0.13) * depthA((q[2] + prev[2]) / 2)})`; ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); } prev = q; } } }
       ctx.restore();
+      // 共动立方体的框：边长今天 2 Gpc，随 a 伸缩；近的棱亮，远的棱沉进深处
+      { const C = [-1, 1]; for (const x of C) for (const y of C) for (const z of C) for (const [dx, dy, dz] of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) { if (x + dx * 2 > 1 || y + dy * 2 > 1 || z + dz * 2 > 1) continue; const p0 = proj(x, y, z), p1 = proj(x + dx * 2, y + dy * 2, z + dz * 2); if (!p0 || !p1) continue;
+        const al = depthA((p0[2] + p1[2]) / 2); ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); FX.glowStroke(ctx, `rgba(140,165,235,${(0.65 * al).toFixed(3)})`, al > 0.6 ? 1.2 : 0.8, 6 * al); } }
+      const pts = galaxies.map((p) => { const q = proj(p.x, p.y, p.z); if (!q) return null; p._q = q; return { X: q[0], Y: q[1], d: q[2], s: p.s * q[3] * 0.012 * Math.pow(q[3] * cam / scale, 1.3) * 1.7, g: p }; }).filter(Boolean).sort((p, q) => q.d - p.d);
+      if (!galaxies.links) { const L = []; galaxies.forEach((p, i) => { const nb = []; galaxies.forEach((q, j) => { if (j <= i) return; const d2 = (p.x - q.x) ** 2 + (p.y - q.y) ** 2 + (p.z - q.z) ** 2; if (d2 < 0.07) nb.push([d2, j]); }); nb.sort((u, v) => u[0] - v[0]); for (const [d2, j] of nb.slice(0, 3)) L.push([i, j, d2]); }); galaxies.links = L; } // 画面用：近邻连线当作宇宙网的纤维
+      const haze = [70, 90, 170]; // 远处的星系颜色沉向这个深蓝（大气透视）
+      const web = formed ? 1 : clamp(0.35 * (1 - glow), 0, 0.35);
+      FX.bloom(ctx, (lx) => {
+        lx.globalCompositeOperation = 'lighter'; lx.lineCap = 'round';
+        // 纤维：两端都是星系，越密越亮，越远越淡
+        for (const [i, j, d2] of galaxies.links) { const A = galaxies[i], B = galaxies[j], qa = proj(A.x, A.y, A.z), qb = proj(B.x, B.y, B.z); if (!qa || !qb) continue; const dd = (qa[2] + qb[2]) / 2, f2 = fog(dd), dens = (A.dens + B.dens) / 2;
+          const al = web * f2 * (0.3 + 0.7 * dens) * (1 - 0.7 * d2 / 0.07), col = A.rgb.map((v, c) => Math.round((v + B.rgb[c]) / 2 * f2 + haze[c] * (1 - f2)));
+          const lw = clamp((qa[3] + qb[3]) / 2 * a * 0.006, 0.6, 4); const gr = lx.createLinearGradient(qa[0], qa[1], qb[0], qb[1]); gr.addColorStop(0, `rgba(${col},${al})`); gr.addColorStop(0.5, `rgba(${col},${al * 0.45})`); gr.addColorStop(1, `rgba(${col},${al})`);
+          lx.strokeStyle = gr; lx.lineWidth = lw * 4; lx.globalAlpha = 0.3; lx.beginPath(); lx.moveTo(qa[0], qa[1]); lx.lineTo(qb[0], qb[1]); lx.stroke(); lx.globalAlpha = 1; lx.lineWidth = lw * 0.7; lx.stroke(); }
+        let nStar = 0;
+        for (const p of pts) {
+          if (p.X < -60 || p.X > w + 60 || p.Y < -60 || p.Y > h + 60) continue;
+          const r = clamp(p.s * (formed ? 1 : 0.6), 0.45, 18), f2 = fog(p.d), G = p.g;
+          if (formed) { const R = r * (3 + 1.5 * G.dens), al = clamp(0.18 + 0.82 * f2, 0.14, 1); if (G.ang == null) { const hr = mulberry32(Math.floor((G.x + 2) * 1e6) ^ Math.floor((G.z + 2) * 1e5)); G.ang = hr() * 6.283; G.tilt = 0.22 + 0.78 * hr(); G.seed = Math.floor(hr() * 1e4); } // 朝向和倾角只是画面
+            const col = G.rgb.map((v, c) => Math.round(v * f2 + haze[c] * (1 - f2)));
+            FX.blob(lx, p.X, p.Y, R * 1.3, col, al * 0.28); FX.galaxy(lx, p.X, p.Y, R * 0.68, { type: G.dens > 0.62 ? 'elliptical' : 'spiral', seed: G.seed, color: col, angle: G.ang, tilt: G.dens > 0.62 ? 0.55 + 0.45 * G.tilt : G.tilt, alpha: al, additive: true }); // 密的地方是椭圆星系，稀的地方是旋涡星系
+            if (p.d < 1.6 && R > 9 && nStar < 6) { nStar++; FX.star(lx, p.X, p.Y, clamp(R * 0.08, 0.8, 2.2), col, { alpha: 0.7 * al, spikes: 0.5 }); } } // 最近的几个，核心亮得像星
+          else FX.blob(lx, p.X, p.Y, r * 4.5, [120, 135, 190].map((v, c) => Math.round(v * f2 + haze[c] * (1 - f2))), clamp(0.12 + 0.3 * f2, 0.1, 0.42)); // 还没长成星系：淡淡的气体团
+        }
+      }, { strength: 0.85 });
       FX.vignette(ctx, w, h, 0.6);
       // 读数
       const H = aAtH(f) ; const t = f.t * g;
@@ -703,7 +720,7 @@
     function skyTick(now) {
       const cv = $('c-sky'), { ctx, w, h } = fit(cv), P = physical(sky.hidden);
       const ang = (now - sky.t0) / 1000 / TURN_SEC * 2 * Math.PI; // 转过的角度
-      FX.space(ctx, w, h, { seed: 7, dim: 0.25 });
+      FX.deepSpace(ctx, w, h, { seed: 7, palette: 'violet', intensity: 1.1, dim: 0.06, vignette: 0.7 });
       const R0 = Math.min(w, h) * 0.46, cx = w / 2, cy = h / 2;
       { const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R0 * 1.05); g.addColorStop(0, 'rgba(120,110,220,0.16)'); g.addColorStop(0.6, 'rgba(60,80,170,0.07)'); g.addColorStop(1, 'rgba(40,60,140,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R0 * 1.05, 0, Math.PI * 2); ctx.fill(); } // 旋转天穹的微光
       // 秒表开着时，标记星系留下轨迹（起点有个小刻度）
@@ -720,8 +737,8 @@
       FX.vignette(ctx, w, h, 0.5);
       // 陀螺仪：固定的十字
       ctx.beginPath(); ctx.moveTo(cx - 14, cy); ctx.lineTo(cx + 14, cy); ctx.moveTo(cx, cy - 14); ctx.lineTo(cx, cy + 14); FX.glowStroke(ctx, CSS('--teal'), 1.5, 10);
-      ctx.fillStyle = CSS('--dim'); ctx.font = '11px Space Grotesk'; ctx.textAlign = 'left'; ctx.fillText('陀螺仪（不转）', cx + 18, cy + 4); ctx.fillText('标记星系', 10, h - 10);
-      ctx.fillStyle = CSS('--gold'); ctx.beginPath(); ctx.arc(70, h - 14, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,6,0.95)'; ctx.shadowBlur = 4; ctx.fillStyle = '#dfe5f7'; ctx.font = '11px Space Grotesk'; ctx.textAlign = 'left'; ctx.fillText('陀螺仪（不转）', cx + 18, cy + 4); ctx.fillText('标记星系', 10, h - 10); ctx.restore();
+      ctx.font = '11px Space Grotesk'; ctx.fillStyle = CSS('--gold'); ctx.beginPath(); ctx.arc(18 + ctx.measureText('标记星系').width, h - 14, 3, 0, Math.PI * 2); ctx.fill();
       // 秒表（宇宙时间）
       if (sky.watch.on) { const sec = (now - sky.watch.start) / 1000 + sky.watch.acc; $('v-sky-watch').textContent = (sec / TURN_SEC * P.periodGyr * 10).toFixed(1) + ' 亿年'; }
       sky.raf = requestAnimationFrame(skyTick);

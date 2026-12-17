@@ -46,7 +46,7 @@
       g.fillStyle = `rgba(${hue},${al})`; g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill(); }
     if (starCache.size > 12) starCache.clear(); starCache.set(key, c); return c;
   }
-  function backdrop(ctx, w, h) { ctx.drawImage(starfield(w, h), 0, 0, w, h); }
+  function backdrop(ctx, w, h, t) { if (G.FX && G.FX.deepSpace) G.FX.deepSpace(ctx, w, h, { seed: 29, palette: 'violet', intensity: 1.15, t: t || 0, vignette: 0.35, stars: 1.1 }); else ctx.drawImage(starfield(w, h), 0, 0, w, h); }
   function vignette(ctx, w, h, k) { const v = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.32, w / 2, h / 2, Math.hypot(w, h) * 0.58); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${k == null ? 0.6 : k})`); ctx.fillStyle = v; ctx.fillRect(0, 0, w, h); }
   function glowText(ctx, txt, x, y, col) { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.95)'; ctx.shadowBlur = 4; ctx.fillStyle = col; ctx.fillText(txt, x, y); ctx.restore(); }
   const rgbOf = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(hex).trim()); if (!m) return [95, 224, 207]; const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -60,6 +60,10 @@
     if (dead) { inn.addColorStop(0, 'rgba(22,26,44,0.93)'); inn.addColorStop(0.7, 'rgba(10,12,26,0.95)'); inn.addColorStop(0.93, A(0.35)); inn.addColorStop(1, A(0.75)); }
     else { inn.addColorStop(0, A(0.30)); inn.addColorStop(0.35, `rgba(${r * 0.25 | 0},${g * 0.22 | 0},${b * 0.2 | 0},0.93)`); inn.addColorStop(0.78, 'rgba(8,10,20,0.94)'); inn.addColorStop(0.94, A(0.45)); inn.addColorStop(1, A(0.9)); }
     ctx.fillStyle = inn; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+    // 泡里是一个新宇宙：发光的内部（加色），活着的泡里散着星系般的光点
+    if (R > 4) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const eg = ctx.createRadialGradient(x, y, 0, x, y, R); eg.addColorStop(0, A(dead ? 0.05 : 0.30)); eg.addColorStop(0.55, A(dead ? 0.03 : 0.10)); eg.addColorStop(0.9, A(dead ? 0.10 : 0.22)); eg.addColorStop(1, A(dead ? 0.2 : 0.5)); ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+      if (!dead && R > 12) { let sd = Math.abs(Math.round(x * 7 + y * 13) | 0) % 2147483646 + 1; const rn = () => ((sd = (sd * 16807) % 2147483647) / 2147483647); const n = Math.min(70, Math.round(R * R / 90)); for (let i = 0; i < n; i++) { const rr = R * 0.92 * Math.sqrt(rn()), th = rn() * TAU, px = x + rr * Math.cos(th), py = y + rr * Math.sin(th), s = 0.5 + rn() * 1.3, gl = ctx.createRadialGradient(px, py, 0, px, py, s * 3); gl.addColorStop(0, `rgba(255,${235 - (rn() * 50 | 0)},${200 - (rn() * 80 | 0)},0.9)`); gl.addColorStop(1, 'rgba(255,200,140,0)'); ctx.fillStyle = gl; ctx.fillRect(px - s * 3, py - s * 3, s * 6, s * 6); } }
+      ctx.restore(); }
     if (R < 2) return;
     // 彩虹薄膜（干涉色），慢慢转
     if (R > 6) { let st2; if (HAS_CONIC) { st2 = ctx.createConicGradient(ph + x * 0.01, x, y); const hs = [0, 60, 130, 200, 270, 330, 360]; hs.forEach((hh, i) => st2.addColorStop(i / (hs.length - 1), `hsla(${hh},90%,72%,${dead ? 0.12 : 0.28})`)); } else st2 = `hsla(${(ph * 40) % 360},90%,72%,0.2)`;
@@ -73,31 +77,47 @@
   // 假真空：发热、微微闪动的 de Sitter 背景（几团慢慢漂的紫红辉光）
   function falseVacuum(ctx, w, h, ph) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const base = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) / 2); base.addColorStop(0, 'rgba(150,90,230,0.20)'); base.addColorStop(0.6, 'rgba(110,60,190,0.12)'); base.addColorStop(1, 'rgba(60,30,120,0.05)'); ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 5; i++) { const a = ph * (0.13 + i * 0.037) + i * 1.7, bx = w * (0.5 + 0.36 * Math.cos(a + i)), by = h * (0.5 + 0.34 * Math.sin(a * 1.3 + i * 2.1)), br = Math.min(w, h) * (0.28 + 0.08 * Math.sin(ph * 0.7 + i)), al = 0.07 + 0.035 * Math.sin(ph * 1.9 + i * 1.3);
-      const gg = ctx.createRadialGradient(bx, by, 0, bx, by, br); gg.addColorStop(0, i % 2 ? `rgba(255,110,190,${al})` : `rgba(190,130,255,${al})`); gg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gg; ctx.fillRect(bx - br, by - br, 2 * br, 2 * br); }
+    const cx = w / 2, cy = h / 2, D = Math.hypot(w, h);
+    // 发热的 de Sitter 海：中心最亮，向四周、向深处退去（几层不同尺度的辉光叠成"有深度"的雾）
+    const base = ctx.createRadialGradient(cx, cy, 0, cx, cy, D / 2); base.addColorStop(0, 'rgba(190,110,255,0.26)'); base.addColorStop(0.35, 'rgba(140,70,220,0.15)'); base.addColorStop(0.75, 'rgba(70,40,150,0.06)'); base.addColorStop(1, 'rgba(20,10,60,0)'); ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9; i++) { const depth = i / 8, a = ph * (0.05 + 0.03 * i) + i * 2.3, rr = 0.15 + 0.32 * (1 - depth), bx = cx + w * rr * Math.cos(a), by = cy + h * rr * 0.9 * Math.sin(a * 1.21 + i), br = Math.min(w, h) * (0.10 + 0.32 * (1 - depth)) * (1 + 0.08 * Math.sin(ph * 0.6 + i)), al = (0.05 + 0.05 * (1 - depth)) * (1 + 0.3 * Math.sin(ph * 1.3 + i * 1.7));
+      const gg = ctx.createRadialGradient(bx, by, 0, bx, by, br); const hue = [[255, 110, 200], [170, 120, 255], [110, 150, 255]][i % 3]; gg.addColorStop(0, `rgba(${hue},${al})`); gg.addColorStop(0.5, `rgba(${hue},${al * 0.35})`); gg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gg; ctx.fillRect(bx - br, by - br, 2 * br, 2 * br); }
+    // 量子涨落的微光：细碎的亮点在海面上闪（固定种子，随时间呼吸）
+    let sd = 4242; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 160; i++) { const x = r() * w, y = r() * h, k = 0.5 + 0.5 * Math.sin(ph * (0.8 + 2 * r()) + 6.28 * r()), d = Math.hypot(x - cx, y - cy) / (D / 2), al = 0.35 * k * k * (1 - d * 0.8); if (al < 0.02) continue; ctx.fillStyle = `rgba(230,200,255,${al})`; ctx.fillRect(x, y, 1.2, 1.2); }
+    ctx.restore();
+  }
+  // 远处的泡沫（纯装饰，只画在最底层、很暗）：表示窗口外的假真空海里新泡永远在冒——永恒暴胀的"无穷无尽"
+  function farFoam(ctx, w, h, ph) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; let sd = 7177; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 46; i++) { const x = r() * w, y = r() * h, R0 = 2 + 16 * r() * r(), life = (ph * (0.05 + 0.06 * r()) + r()) % 1, R = R0 * (0.3 + 1.4 * life), al = 0.16 * Math.sin(Math.PI * life);
+      ctx.strokeStyle = `rgba(200,170,255,${al})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.stroke(); const g = ctx.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, `rgba(160,130,255,${al * 0.35})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(x - R, y - R, 2 * R, 2 * R); }
     ctx.restore();
   }
   function drawFoam() {
     const cv = $('c-bub-foam'), { ctx, w, h } = fit(cv), F = st.foam, ph = performance.now() / 1000;
-    backdrop(ctx, w, h); falseVacuum(ctx, w, h, ph);
+    backdrop(ctx, w, h, ph); falseVacuum(ctx, w, h, ph);
     const sc = Math.min(w, h) / F.W, cx = w / 2, cy = h / 2;
-    const bs = F.bubbles.slice().sort((a, b) => a.tn - b.tn); // 老泡先画
     const tags = [];
+    const paint = (c) => {
+    const bs = F.bubbles.slice().sort((a, b) => a.tn - b.tn); // 老泡先画
+    
     for (const b of bs) { const p = F.phys(b); const x = cx + p.x * sc, y = cy + p.y * sc, R = p.R * sc; if (R < 0.3) continue;
       const v = st.land ? verdictFor(b.lam) : null; const col = v ? VCOL[v.verdict] : '#5fe0cf';
-      drawBubble(ctx, x, y, R, v && v.verdict === 'dead' ? '#8a93b8' : col, !!(v && v.verdict === 'dead'), ph * 0.4 + b.id);
-      if (st.land && R > 26 && (Math.abs(y - cy) > 18 || Math.abs(x - cx) > 60)) tags.push([`Λ = ${sig(b.lam, 2)}×`, x, y + 4, v.verdict === 'dead' ? '#c3c9e6' : col]); } // 挨着"你"的标签就不写，免得叠在一起
+      drawBubble(c, x, y, R, v && v.verdict === 'dead' ? '#8a93b8' : col, !!(v && v.verdict === 'dead'), ph * 0.4 + b.id);
+      if (st.land && R > 26 && (Math.abs(y - cy) > 18 || Math.abs(x - cx) > 60)) tags.push([`Λ = ${sig(b.lam, 2)}×`, x, y + R + 14, v.verdict === 'dead' ? '#c3c9e6' : col]); } // 挨着"你"的标签就不写，免得叠在一起
     // 碰撞线（最近的）：发光的接缝
     const now = F.t; st.flashes = st.flashes.filter((f) => now - f.t < 1.2);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
     for (const f of st.flashes) { const A = F.bubbles.find((b) => b.id === f.a), B = F.bubbles.find((b) => b.id === f.b); if (!A || !B) continue; const pa = F.phys(A), pb = F.phys(B); const d = Math.hypot(pb.x - pa.x, pb.y - pa.y); if (d < 1e-9) continue; const aa = (pa.R * pa.R - pb.R * pb.R + d * d) / (2 * d), hh2 = pa.R * pa.R - aa * aa; if (hh2 <= 0) continue; const hh = Math.sqrt(hh2), ux = (pb.x - pa.x) / d, uy = (pb.y - pa.y) / d, mx = pa.x + ux * aa, my = pa.y + uy * aa;
       const k = 1 - (now - f.t) / 1.2, x1 = cx + (mx - uy * hh) * sc, y1 = cy + (my + ux * hh) * sc, x2 = cx + (mx + uy * hh) * sc, y2 = cy + (my - ux * hh) * sc;
-      for (const [lw, c] of [[12, `rgba(120,200,255,${0.10 * k})`], [6, `rgba(170,225,255,${0.25 * k})`], [2, `rgba(255,255,255,${0.95 * k})`]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
-      const fx = cx + mx * sc, fy = cy + my * sc, fr = 10 + 8 * k, fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, fr); fg.addColorStop(0, `rgba(255,255,255,${0.5 * k})`); fg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = fg; ctx.fillRect(fx - fr, fy - fr, 2 * fr, 2 * fr); }
-    ctx.restore();
+      for (const [lw, c] of [[12, `rgba(120,200,255,${0.10 * k})`], [6, `rgba(170,225,255,${0.25 * k})`], [2, `rgba(255,255,255,${0.95 * k})`]]) { c.strokeStyle = c; c.lineWidth = lw; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+      const fx = cx + mx * sc, fy = cy + my * sc, fr = 10 + 8 * k, fg = c.createRadialGradient(fx, fy, 0, fx, fy, fr); fg.addColorStop(0, `rgba(255,255,255,${0.5 * k})`); fg.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = fg; c.fillRect(fx - fr, fy - fr, 2 * fr, 2 * fr); }
+    c.restore();
+    };
+    if (G.FX && G.FX.bloom) G.FX.bloom(ctx, paint, { w, h, strength: 1.0 }); else paint(ctx);
     vignette(ctx, w, h, 0.55);
-    ctx.font = '11px JetBrains Mono, monospace'; ctx.textAlign = 'center'; for (const [t, x, y, c] of tags) glowText(ctx, t, x, y, c);
+    ctx.font = '11px JetBrains Mono, monospace'; ctx.textAlign = 'center'; for (const [t, x, y, c] of tags) { const tw = ctx.measureText(t).width; ctx.fillStyle = 'rgba(4,3,12,0.62)'; ctx.fillRect(x - tw / 2 - 4, y - 11, tw + 8, 15); glowText(ctx, t, x, y, c); }
     // 你：发光的点
     { const yc = F.engulfed ? CSS('--coral') : '#ffffff', hg = ctx.createRadialGradient(cx, cy, 0, cx, cy, 16); hg.addColorStop(0, 'rgba(255,255,255,0.55)'); hg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = hg; ctx.fillRect(cx - 16, cy - 16, 32, 32); ctx.fillStyle = yc; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, 7 + 1.5 * Math.sin(ph * 3), 0, TAU); ctx.stroke(); }
     ctx.font = '600 12px Space Grotesk, sans-serif'; ctx.textAlign = 'center'; glowText(ctx, F.engulfed ? '你（已在泡里）' : '你（假真空）', cx, cy - 11, '#f4f6ff');
